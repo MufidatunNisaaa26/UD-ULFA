@@ -1,5 +1,5 @@
-import { useState, useMemo, useEffect } from 'react'
-import { Search, Package } from 'lucide-react'
+import { useState, useMemo, useEffect, useRef } from 'react'
+import { Search, Package, ChevronDown, Check } from 'lucide-react'
 import { useProductStore } from '../stores/useProductStore'
 
 interface IncomingProduct {
@@ -33,6 +33,25 @@ export function ProductDetailView() {
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [hoveredCategory, setHoveredCategory] = useState<string | null>(null)
+  const [isCategoryDropdownOpen, setIsCategoryDropdownOpen] = useState(false)
+  const categoryDropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        categoryDropdownRef.current &&
+        !categoryDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsCategoryDropdownOpen(false)
+      }
+    }
+    if (isCategoryDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [isCategoryDropdownOpen])
 
   // Kategori aktif untuk visual donut dan strip
   const activeCategory = hoveredCategory || selectedCategory
@@ -285,16 +304,73 @@ export function ProductDetailView() {
             )}
           </div>
 
-          {/* Search Bar */}
-          <div className="relative w-full sm:w-64 md:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari produk baru masuk..."
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-[15px] bg-[#faf8fe] border border-purple-100 focus:outline-none focus:border-[#673ee8] focus:bg-white text-slate-800 placeholder:text-slate-400 transition-all"
-            />
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            {/* Search Bar */}
+            <div className="relative flex-1 sm:w-56 md:w-64">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari produk baru masuk..."
+                className="w-full pl-9 pr-4 py-2 text-xs rounded-[15px] bg-[#faf8fe] border border-purple-100 focus:outline-none focus:border-[#673ee8] focus:bg-white text-slate-800 placeholder:text-slate-400 transition-all"
+              />
+            </div>
+
+            {/* Dropdown Kategori */}
+            <div className="relative shrink-0" ref={categoryDropdownRef}>
+              <button
+                type="button"
+                onClick={() => setIsCategoryDropdownOpen((prev) => !prev)}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-[15px] bg-[#faf8fe] border border-purple-100/80 hover:bg-white text-xs font-semibold text-slate-700 transition-all cursor-pointer shadow-2xs shrink-0"
+              >
+                <span>
+                  {selectedCategory === 'Perlengkapan Jenazah'
+                    ? 'Peralatan Kematian'
+                    : selectedCategory === 'Perlengkapan Sekolah'
+                    ? 'Peralatan Sekolah'
+                    : selectedCategory || 'Semua Kategori'}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                    isCategoryDropdownOpen ? 'rotate-180 text-[#673ee8]' : ''
+                  }`}
+                />
+              </button>
+
+              {isCategoryDropdownOpen && (
+                <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-[18px] sm:rounded-[20px] shadow-[0_12px_36px_rgba(103,62,232,0.14)] border border-purple-100/90 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                  {[
+                    { id: null, label: 'Semua Kategori' },
+                    { id: 'Perlengkapan Jenazah', label: 'Peralatan Kematian' },
+                    { id: 'ATK', label: 'ATK' },
+                    { id: 'Perlengkapan Sekolah', label: 'Peralatan Sekolah' },
+                  ].map((cat) => {
+                    const isSelected = selectedCategory === cat.id
+                    return (
+                      <button
+                        key={cat.label}
+                        type="button"
+                        onClick={() => {
+                          setSelectedCategory(cat.id)
+                          setIsCategoryDropdownOpen(false)
+                        }}
+                        className={`w-full px-3.5 py-2.5 rounded-[12px] text-xs sm:text-[13px] font-semibold flex items-center justify-between cursor-pointer transition-colors text-left ${
+                          isSelected
+                            ? 'bg-[#f0e9fd] text-[#673ee8]'
+                            : 'text-slate-700 hover:bg-[#faf8fe] hover:text-[#673ee8]'
+                        }`}
+                      >
+                        <span>{cat.label}</span>
+                        {isSelected && (
+                          <Check className="w-4 h-4 text-[#673ee8]" />
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 

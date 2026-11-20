@@ -223,11 +223,15 @@ export function StockHealthDetailView() {
                 className="flex items-center gap-2 px-3.5 py-2 rounded-[15px] bg-[#faf8fe] border border-purple-100/80 hover:bg-white text-xs font-semibold text-slate-700 transition-all cursor-pointer shadow-2xs shrink-0"
               >
                 <span>{selectedCategory}</span>
-                <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                    isCategoryOpen ? 'rotate-180 text-[#673ee8]' : ''
+                  }`}
+                />
               </button>
 
               {isCategoryOpen && (
-                <div className="absolute right-0 top-full mt-1.5 w-48 bg-white rounded-[15px] shadow-[0_8px_30px_rgba(103,62,232,0.12)] border border-purple-100/80 p-1.5 z-50">
+                <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-[18px] sm:rounded-[20px] shadow-[0_12px_36px_rgba(103,62,232,0.14)] border border-purple-100/90 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
                   {CATEGORY_OPTIONS.map((cat) => {
                     const isSelected = selectedCategory === cat
                     return (
@@ -238,15 +242,15 @@ export function StockHealthDetailView() {
                           setSelectedCategory(cat)
                           setIsCategoryOpen(false)
                         }}
-                        className={`w-[calc(100%-12px)] mx-1.5 my-0.5 px-3 py-2 rounded-[15px] text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors text-left ${
+                        className={`w-full px-3.5 py-2.5 rounded-[12px] text-xs sm:text-[13px] font-semibold flex items-center justify-between cursor-pointer transition-colors text-left ${
                           isSelected
-                            ? 'bg-[#f4effe] text-[#673ee8]'
+                            ? 'bg-[#f0e9fd] text-[#673ee8]'
                             : 'text-slate-700 hover:bg-[#faf8fe] hover:text-[#673ee8]'
                         }`}
                       >
                         <span>{cat}</span>
                         {isSelected && (
-                          <Check className="w-3.5 h-3.5 text-[#673ee8]" />
+                          <Check className="w-4 h-4 text-[#673ee8]" />
                         )}
                       </button>
                     )

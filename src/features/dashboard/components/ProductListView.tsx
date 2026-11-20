@@ -1,7 +1,7 @@
+import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Search,
-  SlidersHorizontal,
   Plus,
   Pencil,
   Trash2,
@@ -296,6 +296,34 @@ export function ProductListView(props: ProductListViewProps = {}) {
     removePhoto,
   } = useProductList(props)
 
+  // State & Ref untuk Custom Dropdown Kategori Form & Filter
+  const [isFormCategoryOpen, setIsFormCategoryOpen] = useState(false)
+  const formCategoryDropdownRef = useRef<HTMLDivElement>(null)
+  const filterDropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        formCategoryDropdownRef.current &&
+        !formCategoryDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsFormCategoryOpen(false)
+      }
+      if (
+        filterDropdownRef.current &&
+        !filterDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsFilterDropdownOpen(false)
+      }
+    }
+    if (isFormCategoryOpen || isFilterDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [isFormCategoryOpen, isFilterDropdownOpen, setIsFilterDropdownOpen])
+
   // JIKA DALAM MODE TAMBAH ATAU EDIT PRODUK -> TAMPILKAN HALAMAN FORM FULL SCREEN
   if (effectiveMode === 'create' || effectiveMode === 'edit') {
     const hasPhoto = Boolean(selectedImagePreview || previewType)
@@ -329,29 +357,64 @@ export function ProductListView(props: ProductListViewProps = {}) {
                 )}
               </div>
 
-              {/* Kategori */}
+              {/* Kategori Dropdown Custom */}
               <div>
                 <label className="block text-xs sm:text-[13px] font-bold text-slate-700 mb-1.5">
                   Kategori
                 </label>
-                <div className="relative">
-                  <select
-                    value={formKategori}
-                    onChange={(e) => setFormKategori(e.target.value)}
-                    className={`w-full text-xs sm:text-sm px-3.5 py-2.5 sm:py-2.5 rounded-[15px] bg-[#f8f7fd] border focus:bg-white outline-none transition-all appearance-none cursor-pointer pr-10 ${
+                <div className="relative" ref={formCategoryDropdownRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsFormCategoryOpen((prev) => !prev)}
+                    className={`w-full text-xs sm:text-sm px-3.5 py-2.5 rounded-[15px] bg-[#f8f7fd] border focus:bg-white outline-none transition-all cursor-pointer flex items-center justify-between text-left ${
                       formErrors.kategori
-                        ? 'border-rose-400 focus:border-rose-500'
-                        : 'border-purple-100/80 focus:border-[#673ee8]'
-                    } ${formKategori ? 'text-slate-800 font-medium' : 'text-slate-400'}`}
+                        ? 'border-rose-400 ring-1 ring-rose-200'
+                        : isFormCategoryOpen
+                        ? 'border-[#673ee8] bg-white ring-2 ring-purple-100/80'
+                        : 'border-purple-100/80 hover:bg-white'
+                    }`}
                   >
-                    <option value="" disabled>Pilih Kategori Produk</option>
-                    <option value="ATK" className="text-slate-800">ATK</option>
-                    <option value="Perlengkapan Sekolah" className="text-slate-800">Perlengkapan Sekolah</option>
-                    <option value="Perlengkapan Jenazah" className="text-slate-800">Perlengkapan Jenazah</option>
-                  </select>
-                  <div className="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                    <ChevronDown className="w-4 h-4" />
-                  </div>
+                    <span className={formKategori ? 'text-slate-800 font-semibold' : 'text-slate-400'}>
+                      {formKategori || 'Pilih Kategori Produk'}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
+                        isFormCategoryOpen ? 'rotate-180 text-[#673ee8]' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {isFormCategoryOpen && (
+                    <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-[18px] sm:rounded-[20px] shadow-[0_12px_36px_rgba(103,62,232,0.14)] border border-purple-100/90 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                      {[
+                        'ATK',
+                        'Perlengkapan Sekolah',
+                        'Perlengkapan Jenazah',
+                      ].map((cat) => {
+                        const isSelected = formKategori === cat
+                        return (
+                          <button
+                            key={cat}
+                            type="button"
+                            onClick={() => {
+                              setFormKategori(cat)
+                              setIsFormCategoryOpen(false)
+                            }}
+                            className={`w-full px-3.5 py-2.5 rounded-[12px] text-xs sm:text-[13px] font-semibold flex items-center justify-between cursor-pointer transition-colors text-left ${
+                              isSelected
+                                ? 'bg-[#f0e9fd] text-[#673ee8]'
+                                : 'text-slate-700 hover:bg-[#faf8fe] hover:text-[#673ee8]'
+                            }`}
+                          >
+                            <span>{cat}</span>
+                            {isSelected && (
+                              <Check className="w-4 h-4 text-[#673ee8]" />
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
                 </div>
                 {formErrors.kategori && (
                   <p className="text-rose-600 text-xs mt-1 font-medium">
@@ -572,37 +635,40 @@ export function ProductListView(props: ProductListViewProps = {}) {
 
         {/* Kolom Kanan: Tombol Filter & Tambah Produk */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 self-end sm:self-auto">
-          {/* Tombol Filter */}
-          <div className="relative">
+          {/* Tombol Dropdown Filter Kategori */}
+          <div className="relative shrink-0" ref={filterDropdownRef}>
             <button
               type="button"
-              onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
-              className={`flex items-center gap-1.5 px-3.5 py-2.5 rounded-[15px] text-xs font-semibold border transition-all cursor-pointer ${
-                categoryFilter !== 'semua'
-                  ? 'bg-purple-50 border-[#673ee8] text-[#673ee8]'
-                  : 'bg-white border-purple-100/80 hover:bg-slate-50 text-slate-700 shadow-2xs'
-              }`}
+              onClick={() => setIsFilterDropdownOpen((prev) => !prev)}
+              className="flex items-center gap-2 px-3.5 py-2.5 rounded-[15px] bg-[#faf8fe] border border-purple-100/80 hover:bg-white text-xs font-semibold text-slate-700 transition-all cursor-pointer shadow-2xs shrink-0"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Filter</span>
-              {categoryFilter !== 'semua' && (
-                <span className="w-2 h-2 rounded-full bg-[#673ee8]" />
-              )}
+              <span>
+                {categoryFilter === 'semua'
+                  ? 'Semua Kategori'
+                  : categoryFilter === 'Perlengkapan Jenazah'
+                  ? 'Peralatan Kematian'
+                  : categoryFilter === 'Perlengkapan Sekolah'
+                  ? 'Peralatan Sekolah'
+                  : categoryFilter}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                  isFilterDropdownOpen ? 'rotate-180 text-[#673ee8]' : ''
+                }`}
+              />
             </button>
 
-            {/* Dropdown Filter: Khusus 3 Kategori Utama */}
+            {/* Dropdown Filter: Persis seperti uploaded_media_1795193068286.png */}
             {isFilterDropdownOpen && (
-              <div className="absolute right-0 mt-2 w-52 bg-white rounded-[15px] shadow-xl border border-purple-100 p-2.5 z-30 animate-in fade-in zoom-in-95 duration-100">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1 mb-1">
-                  Kategori
-                </div>
-                <div className="flex flex-col gap-1">
-                  {[
-                    { id: 'semua', label: 'Semua Kategori' },
-                    { id: 'ATK', label: 'ATK' },
-                    { id: 'Perlengkapan Sekolah', label: 'Perlengkapan Sekolah' },
-                    { id: 'Perlengkapan Jenazah', label: 'Perlengkapan Jenazah' },
-                  ].map((cat) => (
+              <div className="absolute right-0 top-full mt-1.5 w-52 bg-white rounded-[18px] sm:rounded-[20px] shadow-[0_12px_36px_rgba(103,62,232,0.14)] border border-purple-100/90 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
+                {[
+                  { id: 'semua', label: 'Semua Kategori' },
+                  { id: 'Perlengkapan Jenazah', label: 'Peralatan Kematian' },
+                  { id: 'ATK', label: 'ATK' },
+                  { id: 'Perlengkapan Sekolah', label: 'Peralatan Sekolah' },
+                ].map((cat) => {
+                  const isSelected = categoryFilter === cat.id
+                  return (
                     <button
                       key={cat.id}
                       type="button"
@@ -610,19 +676,19 @@ export function ProductListView(props: ProductListViewProps = {}) {
                         setCategoryFilter(cat.id)
                         setIsFilterDropdownOpen(false)
                       }}
-                      className={`flex items-center justify-between w-full px-3 py-2 rounded-[10px] text-xs font-semibold text-left transition-all cursor-pointer ${
-                        categoryFilter === cat.id
+                      className={`w-full px-3.5 py-2.5 rounded-[12px] text-xs sm:text-[13px] font-semibold flex items-center justify-between cursor-pointer transition-colors text-left ${
+                        isSelected
                           ? 'bg-[#f0e9fd] text-[#673ee8]'
-                          : 'text-slate-700 hover:bg-slate-50'
+                          : 'text-slate-700 hover:bg-[#faf8fe] hover:text-[#673ee8]'
                       }`}
                     >
                       <span>{cat.label}</span>
-                      {categoryFilter === cat.id && (
-                        <Check className="w-3.5 h-3.5 text-[#673ee8]" />
+                      {isSelected && (
+                        <Check className="w-4 h-4 text-[#673ee8]" />
                       )}
                     </button>
-                  ))}
-                </div>
+                  )
+                })}
               </div>
             )}
           </div>
