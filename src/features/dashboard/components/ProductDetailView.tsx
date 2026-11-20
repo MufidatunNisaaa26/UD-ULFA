@@ -131,11 +131,11 @@ export function ProductDetailView() {
   }, [incomingProducts, searchQuery, effectiveFilterCategory])
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5 pb-6">
+    <div className="flex flex-col gap-3 sm:gap-4 h-full min-h-0 select-none pb-1 overflow-y-auto lg:overflow-hidden">
       {/* 1. KARTU ATAS: Donut Chart & 3 Strip Kategori */}
-      <div className="bg-white rounded-[15px] p-4 sm:p-6 lg:p-7 shadow-[0_4px_24px_rgba(103,62,232,0.04)] border border-purple-100/40 flex flex-col md:flex-row items-center justify-around gap-4 sm:gap-6 lg:gap-10">
+      <div className="bg-white rounded-[15px] p-3 sm:p-4 lg:p-5 shadow-[0_4px_24px_rgba(103,62,232,0.04)] border border-purple-100/40 flex flex-col md:flex-row items-center justify-around gap-3 sm:gap-4 lg:gap-6 shrink-0">
         {/* Donut Chart */}
-        <div className="relative w-36 h-36 sm:w-44 sm:h-44 md:w-52 md:h-52 flex items-center justify-center shrink-0">
+        <div className="relative w-28 h-28 sm:w-32 sm:h-32 md:w-36 md:h-36 lg:w-40 lg:h-40 flex items-center justify-center shrink-0">
           <svg
             width="100%"
             height="100%"
@@ -229,7 +229,7 @@ export function ProductDetailView() {
         </div>
 
         {/* 3 Horizontal Strips on the Right */}
-        <div className="w-full max-w-[500px] flex flex-col gap-2.5 sm:gap-3">
+        <div className="w-full max-w-[480px] flex flex-col gap-1.5 sm:gap-2">
           {categories.map((cat) => {
             const isSelected = activeCategory === cat.name
             const isFilterLocked = selectedCategory === cat.name
@@ -241,7 +241,7 @@ export function ProductDetailView() {
                 onMouseEnter={() => setHoveredCategory(cat.name)}
                 onMouseLeave={() => setHoveredCategory(null)}
                 onClick={() => handleToggleCategory(cat.name)}
-                className={`w-full flex items-center justify-between px-3.5 py-2.5 sm:px-5 sm:py-3.5 rounded-[12px] sm:rounded-[15px] transition-all cursor-pointer text-left ${
+                className={`w-full flex items-center justify-between px-3 py-2 sm:px-4 sm:py-2.5 rounded-[12px] transition-all cursor-pointer text-left ${
                   isSelected
                     ? 'bg-[#f0e9fd] ring-1.5 ring-purple-300 shadow-sm scale-[1.01]'
                     : 'bg-[#f8f5fe] hover:bg-[#f1ecfc]'
@@ -252,16 +252,16 @@ export function ProductDetailView() {
                     : `Klik untuk memfilter kategori ${cat.name}`
                 }
               >
-                <div className="flex items-center gap-2.5 sm:gap-3">
+                <div className="flex items-center gap-2 sm:gap-2.5">
                   <span
                     className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full shrink-0 shadow-xs"
                     style={{ backgroundColor: cat.color }}
                   />
-                  <span className="text-xs sm:text-sm font-semibold text-slate-800">
+                  <span className="text-xs sm:text-[13px] font-semibold text-slate-800">
                     {cat.name}
                   </span>
                 </div>
-                <span className="text-xs sm:text-sm font-bold text-slate-900">
+                <span className="text-xs sm:text-[13px] font-bold text-slate-900">
                   {cat.percent}%
                 </span>
               </button>
@@ -271,11 +271,11 @@ export function ProductDetailView() {
       </div>
 
       {/* 2. KARTU BAWAH: Riwayat Produk Baru Masuk */}
-      <div className="bg-white rounded-[15px] p-4 sm:p-6 lg:p-7 shadow-[0_4px_24px_rgba(103,62,232,0.04)] border border-purple-100/40 flex flex-col overflow-hidden">
+      <div className="bg-white rounded-[15px] p-3.5 sm:p-5 lg:p-6 shadow-[0_4px_24px_rgba(103,62,232,0.04)] border border-purple-100/40 flex flex-col flex-1 min-h-[260px] lg:min-h-0 overflow-hidden">
         {/* Header Kartu: Judul di Kiri & Search Bar di Kanan */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 pb-3 shrink-0">
           <div className="flex items-center justify-between sm:justify-start gap-2">
-            <h3 className="text-base sm:text-lg font-bold text-[#1e153b] tracking-tight">
+            <h3 className="text-sm sm:text-base font-bold text-[#1e153b] tracking-tight">
               Riwayat Produk Baru Masuk
             </h3>
             {filteredProducts.length > 0 && (
@@ -286,7 +286,7 @@ export function ProductDetailView() {
           </div>
 
           {/* Search Bar */}
-          <div className="relative w-full sm:w-72">
+          <div className="relative w-full sm:w-64 md:w-72">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
@@ -300,18 +300,18 @@ export function ProductDetailView() {
 
         {/* Tabel Produk Baru Masuk / State Kosong Responsif */}
         {filteredProducts.length > 0 ? (
-          <div className="overflow-x-auto w-full -mx-1 px-1">
+          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto w-full -mx-1 px-1">
             <table className="w-full min-w-[680px] text-left text-xs border-collapse">
-              <thead>
+              <thead className="sticky top-0 z-10">
                 <tr className="bg-[#f0e9fd] text-[#673ee8] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider">
-                  <th className="py-3 px-2.5 text-center w-12 rounded-l-[12px]">NO</th>
-                  <th className="py-3 px-3 w-28 whitespace-nowrap">WAKTU INPUT</th>
-                  <th className="py-3 px-2.5 text-center w-14">FOTO</th>
-                  <th className="py-3 px-3 min-w-[130px]">NAMA PRODUK</th>
-                  <th className="py-3 px-3 text-center w-32 whitespace-nowrap">KATEGORI</th>
-                  <th className="py-3 px-3 text-center w-28 whitespace-nowrap">JUMLAH MASUK</th>
-                  <th className="py-3 px-3 text-right w-28 whitespace-nowrap">HARGA BELI</th>
-                  <th className="py-3 px-3 text-right w-28 rounded-r-[12px] whitespace-nowrap">HARGA JUAL</th>
+                  <th className="py-2.5 px-2.5 text-center w-12 rounded-l-[12px]">NO</th>
+                  <th className="py-2.5 px-3 w-28 whitespace-nowrap">WAKTU INPUT</th>
+                  <th className="py-2.5 px-2.5 text-center w-14">FOTO</th>
+                  <th className="py-2.5 px-3 min-w-[130px]">NAMA PRODUK</th>
+                  <th className="py-2.5 px-3 text-center w-32 whitespace-nowrap">KATEGORI</th>
+                  <th className="py-2.5 px-3 text-center w-28 whitespace-nowrap">JUMLAH MASUK</th>
+                  <th className="py-2.5 px-3 text-right w-28 whitespace-nowrap">HARGA BELI</th>
+                  <th className="py-2.5 px-3 text-right w-28 rounded-r-[12px] whitespace-nowrap">HARGA JUAL</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100/80">
@@ -383,8 +383,8 @@ export function ProductDetailView() {
             </table>
           </div>
         ) : (
-          <div className="py-10 px-4 rounded-[12px] bg-[#faf8fe] border border-purple-100/60 flex flex-col items-center justify-center text-center my-1">
-            <div className="w-10 h-10 rounded-[12px] bg-[#f0e9fd] text-[#673ee8] flex items-center justify-center mb-2">
+          <div className="flex-1 flex flex-col items-center justify-center p-6 sm:p-8 rounded-[12px] bg-[#faf8fe] border border-purple-100/60 text-center my-auto min-h-[140px]">
+            <div className="w-10 h-10 rounded-[12px] bg-[#f0e9fd] text-[#673ee8] flex items-center justify-center mb-2 shadow-2xs">
               <Package className="w-5 h-5 stroke-[1.8]" />
             </div>
             <p className="text-xs sm:text-sm font-semibold text-slate-700">
