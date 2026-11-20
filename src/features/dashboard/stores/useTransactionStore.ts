@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import type { TransactionItem, CheckoutFormValues } from '../schemas/transactionSchema'
+import { useFinanceStore } from './useFinanceStore'
+import { useProductStore } from './useProductStore'
 
 export interface CompletedTransaction extends CheckoutFormValues {
   id: string
@@ -8,27 +10,59 @@ export interface CompletedTransaction extends CheckoutFormValues {
   cashierName: string
 }
 
+function loadLocalTransactions(): CompletedTransaction[] {
+  try {
+    const raw = localStorage.getItem('udulfa_local_completed_transactions_v1')
+    return raw ? JSON.parse(raw) : []
+  } catch {
+    return []
+  }
+}
+
+function saveLocalTransactions(transactions: CompletedTransaction[]) {
+  try {
+    localStorage.setItem(
+      'udulfa_local_completed_transactions_v1',
+      JSON.stringify(transactions)
+    )
+  } catch {
+    // ignore
+  }
+}
+
 interface TransactionState {
   cartItems: TransactionItem[]
   transactionCount: number
   completedTransactions: CompletedTransaction[]
-  addItem: (product: { id: string; name: string; price: number; imageUrl?: string; category?: string }) => void
+  addItem: (product: {
+    id: string
+    name: string
+    price: number
+    imageUrl?: string
+    category?: string
+  }) => void
   removeItem: (id: string) => void
   updateQuantity: (id: string, delta: number) => void
   clearCart: () => void
-  saveTransaction: (checkout: CheckoutFormValues, cashierName?: string) => CompletedTransaction
+  saveTransaction: (
+    checkout: CheckoutFormValues,
+    cashierName?: string
+  ) => CompletedTransaction
+  deleteTransaction: (id: string) => void
 }
 
 const INITIAL_CART: TransactionItem[] = []
 
 export const useTransactionStore = create<TransactionState>((set) => ({
   cartItems: INITIAL_CART,
-  transactionCount: 0,
-  completedTransactions: [],
+  transactionCount: loadLocalTransactions().length,
+  completedTransactions: loadLocalTransactions(),
 
   addItem: (product) => {
     set((state) => {
-      const existing = state.cartItems.find((item) => item.productId === product.id)
+      const existing = state.cartItems.find(
+        (item) => item.productId === product.id
+      )
       if (existing) {
         const updatedQty = existing.quantity + 1
         return {
@@ -98,25 +132,68 @@ export const useTransactionStore = create<TransactionState>((set) => ({
     const now = new Date()
     const record: CompletedTransaction = {
       ...checkout,
-      id: `TRX-${Date.now()}`,
+      id: checkout.transactionNumber || `TRX-${Date.now()}`,
       date: now.toLocaleDateString('id-ID', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
       }),
-      time: now.toLocaleTimeString('id-ID', {
-        hour: '2-digit',
-        minute: '2-digit',
-      }) + ' WIB',
+      time:
+        now.toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+        }) + ' WIB',
       cashierName,
+    }
+
+    const current = loadLocalTransactions()
+    const updated = [record, ...current]
+    saveLocalTransactions(updated)
+
+    // 1. Kurangi stok produk secara lokal
+    try {
+      const productStore = useProductStore.getState()
+      if (productStore && checkout.items) {
+        checkout.items.forEach((item) => {
+          const prod = productStore.products.find(
+            (p) => p.id === item.productId || p.namaProduk === item.name
+          )
+          if (prod) {
+            const nextQty = Math.max(0, prod.stokJumlah - item.quantity)
+            productStore.updateProduct(prod.id, {
+              stokJumlah: nextQty,
+              stokText: `${nextQty} ${prod.stokSatuan || 'Pcs'}`,
+            })
+          }
+        })
+      }
+    } catch (e) {
+      console.warn('Gagal kurangi stok lokal:', e)
+    }
+
+    // 2. Catat otomatis ke modul Keuangan sebagai Pemasukan
+    try {
+      useFinanceStore.getState().addIncome({
+        noTransaksi: checkout.transactionNumber || record.id,
+        nominal: checkout.totalBayar,
+      })
+    } catch (e) {
+      console.warn('Gagal catat pemasukan keuangan:', e)
     }
 
     set((state) => ({
       transactionCount: state.transactionCount + 1,
-      completedTransactions: [record, ...state.completedTransactions],
+      completedTransactions: updated,
       cartItems: [],
     }))
 
     return record
+  },
+
+  deleteTransaction: (id: string) => {
+    const current = loadLocalTransactions()
+    const updated = current.filter((t) => t.id !== id && t.transactionNumber !== id)
+    saveLocalTransactions(updated)
+    set({ completedTransactions: updated })
   },
 }))

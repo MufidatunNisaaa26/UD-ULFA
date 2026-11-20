@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { api } from '../../../services/api'
 import { useProductStore } from '../stores/useProductStore'
+import { useTransactionStore } from '../stores/useTransactionStore'
 
 export interface ReceiptItemLine {
   name: string
@@ -42,12 +43,46 @@ export function TransactionReceiptDetailView() {
   const [isExporting, setIsExporting] = useState(false)
   const [isVoiding, setIsVoiding] = useState(false)
 
+  const fallbackLocal = () => {
+    const local = useTransactionStore.getState().completedTransactions
+    if (!local || local.length === 0) {
+      setTransactions([])
+      return
+    }
+    const mapped: TransactionReceipt[] = local.map((item, idx) => ({
+      backendId: 0,
+      no: idx + 1,
+      id: item.transactionNumber || item.id,
+      totalPcs: item.items
+        ? item.items.reduce((acc, it) => acc + it.quantity, 0)
+        : 1,
+      totalAmount: item.totalBayar,
+      waktu: item.time,
+      dateStr: `${item.date}, ${item.time}`,
+      items: item.items
+        ? item.items.map((it) => ({
+            name: it.name,
+            qty: it.quantity,
+            price: it.unitPrice,
+            total: it.subtotal,
+          }))
+        : [],
+      tunai: item.cashReceived,
+      kembalian: item.change,
+      diskon: item.discount || 0,
+    }))
+    setTransactions(mapped)
+    if (mapped[0] && !selectedReceiptId) {
+      setSelectedReceiptId(mapped[0].id)
+    }
+  }
+
   const loadData = () => {
     api.transaksi
       .getLaporan()
       .then((list) => {
         if (!list || list.length === 0) {
-          setTransactions([])
+          fallbackLocal()
           return
         }
         const mapped: TransactionReceipt[] = list.map((item, idx) => {
@@ -85,7 +120,8 @@ export function TransactionReceiptDetailView() {
         }
       })
       .catch((err) => {
-        console.warn('Gagal memuat daftar laporan:', err)
+        console.warn('Gagal memuat daftar laporan dari API server, fallback ke transaksi lokal:', err)
+        fallbackLocal()
       })
   }
 
@@ -166,9 +202,29 @@ export function TransactionReceiptDetailView() {
 
     try {
       setIsVoiding(true)
-      await api.transaksi.void(currentReceipt.backendId)
+      if (currentReceipt.backendId) {
+        await api.transaksi.void(currentReceipt.backendId).catch(() => {})
+      }
+      useTransactionStore.getState().deleteTransaction(currentReceipt.id)
+
+      // Pulihkan stok produk secara lokal
+      const productStore = useProductStore.getState()
+      if (productStore && currentReceipt.items) {
+        currentReceipt.items.forEach((item) => {
+          const prod = productStore.products.find(
+            (p) => p.namaProduk === item.name
+          )
+          if (prod) {
+            const nextQty = prod.stokJumlah + item.qty
+            productStore.updateProduct(prod.id, {
+              stokJumlah: nextQty,
+              stokText: `${nextQty} ${prod.stokSatuan || 'Pcs'}`,
+            })
+          }
+        })
+      }
+
       alert(`Transaksi ${currentReceipt.id} berhasil dibatalkan dan stok produk telah dipulihkan.`)
-      // Refresh produk dan daftar transaksi
       await fetchProducts()
       loadData()
       setSelectedReceiptId('')
