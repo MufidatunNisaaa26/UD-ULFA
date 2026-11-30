@@ -42,6 +42,7 @@ export function TransactionPosView() {
     discount,
     totalBayar,
     cashInput,
+    cashReceived,
     handleCashChange,
     setExactCash,
     kembalian,
@@ -357,7 +358,14 @@ export function TransactionPosView() {
               </div>
             </div>
 
-            <div className="relative rounded-[12px] bg-[#f8f7fd] border border-purple-100/80 focus-within:border-[#673ee8] focus-within:bg-white flex items-center px-3 py-1.5 transition-all">
+            <div
+              className={`relative rounded-[12px] flex items-center px-3 py-1.5 transition-all border ${
+                validationError &&
+                (cashReceived < totalBayar || cashInput.trim() === '')
+                  ? 'border-rose-400 bg-rose-50/40 ring-1 ring-rose-300'
+                  : 'bg-[#f8f7fd] border-purple-100/80 focus-within:border-[#673ee8] focus-within:bg-white'
+              }`}
+            >
               <span className="text-xs font-bold text-slate-400 mr-2">Rp</span>
               <input
                 type="text"

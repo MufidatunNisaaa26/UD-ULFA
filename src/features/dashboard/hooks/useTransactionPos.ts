@@ -142,6 +142,19 @@ export function useTransactionPos() {
 
   // Handle Checkout / Simpan Transaksi dengan Zod Schema
   const handleSaveTransaction = async () => {
+    // Validasi ketersediaan stok fisik barang sebelum memproses transaksi
+    for (const item of cartItems) {
+      const prod = products.find(
+        (p) => p.id === item.productId || p.namaProduk === item.name
+      )
+      if (prod && item.quantity > prod.stokJumlah) {
+        setValidationError(
+          `Kuantitas "${item.name}" (${item.quantity} unit) melebihi stok toko yang tersedia (${prod.stokJumlah} ${prod.stokSatuan || 'unit'}). Kurangi pesanan sebelum pembayaran!`
+        )
+        return
+      }
+    }
+
     const payload = {
       transactionNumber,
       items: cartItems,
@@ -183,6 +196,59 @@ export function useTransactionPos() {
     setCompletedReceipt(null)
   }
 
+  const handleAddItemWithStock = (product: {
+    id: string
+    name: string
+    price: number
+    imageUrl?: string
+    category?: string
+  }) => {
+    const prod = products.find(
+      (p) => p.id === product.id || p.namaProduk === product.name
+    )
+    const existing = cartItems.find((item) => item.productId === product.id)
+    const currentQty = existing ? existing.quantity : 0
+    const availableStock = prod ? prod.stokJumlah : 9999
+
+    if (availableStock <= 0) {
+      setValidationError(
+        `Barang "${product.name}" sedang habis! Tidak dapat ditambahkan ke keranjang.`
+      )
+      return
+    }
+
+    if (currentQty + 1 > availableStock) {
+      setValidationError(
+        `Stok produk "${product.name}" tidak mencukupi! Tersisa hanya ${availableStock} unit.`
+      )
+      return
+    }
+
+    setValidationError(null)
+    addItem(product)
+  }
+
+  const handleUpdateQuantityWithStock = (id: string, delta: number) => {
+    const item = cartItems.find((i) => i.id === id)
+    if (!item) return
+
+    if (delta > 0) {
+      const prod = products.find(
+        (p) => p.id === item.productId || p.namaProduk === item.name
+      )
+      const availableStock = prod ? prod.stokJumlah : 9999
+      if (item.quantity + delta > availableStock) {
+        setValidationError(
+          `Jumlah "${item.name}" di keranjang melebihi sisa stok toko (${availableStock} unit).`
+        )
+        return
+      }
+    }
+
+    setValidationError(null)
+    updateQuantity(id, delta)
+  }
+
   return {
     searchQuery,
     setSearchQuery,
@@ -190,9 +256,9 @@ export function useTransactionPos() {
     setSelectedCategory,
     filteredProducts,
     cartItems,
-    addItem,
+    addItem: handleAddItemWithStock,
     removeItem,
-    updateQuantity,
+    updateQuantity: handleUpdateQuantityWithStock,
     clearCart,
     transactionNumber,
     currentTime,

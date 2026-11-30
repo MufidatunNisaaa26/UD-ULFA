@@ -9,6 +9,7 @@ import {
   Check,
   Package,
   Camera,
+  AlertCircle,
 } from 'lucide-react'
 import {
   useProductList,
@@ -596,6 +597,13 @@ export function ProductListView(props: ProductListViewProps = {}) {
                     </p>
                   </div>
                 </div>
+              )}
+
+              {formErrors.foto && (
+                <p className="text-rose-600 text-xs mt-1.5 font-medium flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{formErrors.foto}</span>
+                </p>
               )}
             </div>
           </div>

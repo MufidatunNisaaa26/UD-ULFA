@@ -60,6 +60,41 @@ export function useProductList({
   const [formStok, setFormStok] = useState('')
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
 
+  const updateFormNama = (val: string) => {
+    setFormNama(val)
+    if (formErrors.namaProduk) {
+      setFormErrors((prev) => ({ ...prev, namaProduk: '' }))
+    }
+  }
+
+  const updateFormKategori = (val: string) => {
+    setFormKategori(val)
+    if (formErrors.kategori) {
+      setFormErrors((prev) => ({ ...prev, kategori: '' }))
+    }
+  }
+
+  const updateFormHargaBeli = (val: number | '') => {
+    setFormHargaBeli(val)
+    if (formErrors.hargaBeli || formErrors.harga) {
+      setFormErrors((prev) => ({ ...prev, hargaBeli: '', harga: '' }))
+    }
+  }
+
+  const updateFormHarga = (val: number | '') => {
+    setFormHarga(val)
+    if (formErrors.harga) {
+      setFormErrors((prev) => ({ ...prev, harga: '' }))
+    }
+  }
+
+  const updateFormStok = (val: string) => {
+    setFormStok(val)
+    if (formErrors.stok) {
+      setFormErrors((prev) => ({ ...prev, stok: '' }))
+    }
+  }
+
   // Upload Foto State
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -211,16 +246,38 @@ export function useProductList({
   }
 
   // Upload Foto Handlers
+  const validateAndSetFile = (file: File) => {
+    const validTypes = ['image/jpeg', 'image/png', 'image/webp']
+    if (!validTypes.includes(file.type)) {
+      setFormErrors((prev) => ({
+        ...prev,
+        foto: 'Format file tidak didukung. Gunakan format JPG, PNG, atau WebP.',
+      }))
+      return false
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setFormErrors((prev) => ({
+        ...prev,
+        foto: 'Ukuran foto terlalu besar (maksimal 2MB)!',
+      }))
+      return false
+    }
+
+    setFormErrors((prev) => ({ ...prev, foto: '' }))
+    setSelectedFile(file)
+    const reader = new FileReader()
+    reader.onload = () => {
+      setSelectedImagePreview(reader.result as string)
+    }
+    reader.readAsDataURL(file)
+    setPreviewType(undefined)
+    return true
+  }
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      const file = e.target.files[0]
-      setSelectedFile(file)
-      const reader = new FileReader()
-      reader.onload = () => {
-        setSelectedImagePreview(reader.result as string)
-      }
-      reader.readAsDataURL(file)
-      setPreviewType(undefined)
+      validateAndSetFile(e.target.files[0])
     }
   }
 
@@ -228,14 +285,7 @@ export function useProductList({
     e.preventDefault()
     setIsDragging(false)
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const file = e.dataTransfer.files[0]
-      setSelectedFile(file)
-      const reader = new FileReader()
-      reader.onload = () => {
-        setSelectedImagePreview(reader.result as string)
-      }
-      reader.readAsDataURL(file)
-      setPreviewType(undefined)
+      validateAndSetFile(e.dataTransfer.files[0])
     }
   }
 
@@ -252,6 +302,7 @@ export function useProductList({
     setSelectedFile(null)
     setSelectedImagePreview(null)
     setPreviewType(undefined)
+    setFormErrors((prev) => ({ ...prev, foto: '' }))
     if (fileInputRef.current) {
       fileInputRef.current.value = ''
     }
@@ -269,15 +320,15 @@ export function useProductList({
     isFilterDropdownOpen,
     setIsFilterDropdownOpen,
     formNama,
-    setFormNama,
+    setFormNama: updateFormNama,
     formKategori,
-    setFormKategori,
+    setFormKategori: updateFormKategori,
     formHargaBeli,
-    setFormHargaBeli,
+    setFormHargaBeli: updateFormHargaBeli,
     formHarga,
-    setFormHarga,
+    setFormHarga: updateFormHarga,
     formStok,
-    setFormStok,
+    setFormStok: updateFormStok,
     formErrors,
     fileInputRef,
     selectedImagePreview,

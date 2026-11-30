@@ -27,6 +27,20 @@ export function useFinance() {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({})
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
+  const handleNamaKegiatanChange = (val: string) => {
+    setNamaKegiatan(val)
+    if (formErrors.namaKegiatan) {
+      setFormErrors((prev) => ({ ...prev, namaKegiatan: '' }))
+    }
+  }
+
+  const handleTanggalChange = (val: string) => {
+    setTanggal(val)
+    if (formErrors.tanggal) {
+      setFormErrors((prev) => ({ ...prev, tanggal: '' }))
+    }
+  }
+
   // Waktu Realtime (Read-only, diperbarui setiap detik)
   const [waktuRealtime, setWaktuRealtime] = useState(() => {
     const now = new Date()
@@ -149,9 +163,9 @@ export function useFinance() {
     setSearchQuery,
     filteredTransactions,
     namaKegiatan,
-    setNamaKegiatan,
+    setNamaKegiatan: handleNamaKegiatanChange,
     tanggal,
-    setTanggal,
+    setTanggal: handleTanggalChange,
     nominalInput,
     handleNominalChange,
     waktuRealtime,
