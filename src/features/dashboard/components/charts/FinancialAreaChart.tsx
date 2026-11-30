@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { CircleDollarSign, TrendingUp, ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import { useFinanceStore } from '../../stores/useFinanceStore'
 
 interface DayFinancial {
   day: string
@@ -7,35 +8,101 @@ interface DayFinancial {
   laba: number // dalam ribuan (misal 750 = 750rb)
 }
 
-const FINANCIAL_DATA: DayFinancial[] = [
-  { day: 'Sen', omset: 1800, laba: 520 },
-  { day: 'Sel', omset: 2200, laba: 680 },
-  { day: 'Rab', omset: 2000, laba: 610 },
-  { day: 'Kam', omset: 2600, laba: 800 },
-  { day: 'Jum', omset: 3100, laba: 980 },
-  { day: 'Sab', omset: 3800, laba: 1150 },
-  { day: 'Min', omset: 2950, laba: 510 },
-]
+const DAY_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
 export function FinancialAreaChart() {
+  const { transactions } = useFinanceStore()
   const [hoveredDay, setHoveredDay] = useState<DayFinancial | null>(null)
 
-  const maxVal = 4200
+  // Hitung data 7 hari & ringkasan dari store keuangan
+  const { financialData, totalPemasukan, totalPengeluaran, labaBersih, maxVal } =
+    useMemo(() => {
+      let masuk = 0
+      let keluar = 0
+
+      // Map hari ke akumulasi nominal (0: Senin ... 6: Minggu)
+      const dayTotals: Record<number, { masuk: number; keluar: number }> = {}
+      for (let i = 0; i < 7; i++) {
+        dayTotals[i] = { masuk: 0, keluar: 0 }
+      }
+
+      transactions.forEach((tx) => {
+        if (tx.kategori === 'Pemasukan') {
+          masuk += tx.nominal
+        } else if (tx.kategori === 'Pengeluaran') {
+          keluar += tx.nominal
+        }
+
+        if (tx.isoDate) {
+          const d = new Date(tx.isoDate)
+          // getDay: 0 is Sunday, 1 is Monday ... convert so Monday is 0
+          const jsDay = d.getDay()
+          const customDay = jsDay === 0 ? 6 : jsDay - 1
+          if (dayTotals[customDay]) {
+            if (tx.kategori === 'Pemasukan') {
+              dayTotals[customDay].masuk += tx.nominal
+            } else {
+              dayTotals[customDay].keluar += tx.nominal
+            }
+          }
+        }
+      })
+
+      const list: DayFinancial[] = DAY_LABELS.map((label, idx) => {
+        const item = dayTotals[idx] || { masuk: 0, keluar: 0 }
+        const omset = Math.round(item.masuk / 1000)
+        const laba = Math.max(0, Math.round((item.masuk - item.keluar) / 1000))
+        return {
+          day: label,
+          omset,
+          laba,
+        }
+      })
+
+      let highest = 1000
+      list.forEach((item) => {
+        if (item.omset > highest) highest = item.omset
+      })
+
+      return {
+        financialData: list,
+        totalPemasukan: masuk,
+        totalPengeluaran: keluar,
+        labaBersih: masuk - keluar,
+        maxVal: highest * 1.25,
+      }
+    }, [transactions])
+
   const width = 480
   const height = 150
   const paddingX = 25
   const paddingY = 20
 
-  const getPoints = (key: 'omset' | 'laba') => {
-    return FINANCIAL_DATA.map((item, index) => {
-      const x = paddingX + (index / (FINANCIAL_DATA.length - 1)) * (width - paddingX * 2)
-      const y = height - paddingY - (item[key] / maxVal) * (height - paddingY * 2)
+  const omsetPoints = useMemo(() => {
+    return financialData.map((item, index) => {
+      const x =
+        paddingX +
+        (index / (financialData.length - 1)) * (width - paddingX * 2)
+      const y =
+        height -
+        paddingY -
+        (item.omset / maxVal) * (height - paddingY * 2)
       return { x, y, ...item }
     })
-  }
+  }, [financialData, maxVal])
 
-  const omsetPoints = getPoints('omset')
-  const labaPoints = getPoints('laba')
+  const labaPoints = useMemo(() => {
+    return financialData.map((item, index) => {
+      const x =
+        paddingX +
+        (index / (financialData.length - 1)) * (width - paddingX * 2)
+      const y =
+        height -
+        paddingY -
+        (item.laba / maxVal) * (height - paddingY * 2)
+      return { x, y, ...item }
+    })
+  }, [financialData, maxVal])
 
   const createSmoothPath = (pts: { x: number; y: number }[]) => {
     if (pts.length === 0) return ''
@@ -56,11 +123,19 @@ export function FinancialAreaChart() {
     return d
   }
 
-  const omsetLine = createSmoothPath(omsetPoints)
-  const labaLine = createSmoothPath(labaPoints)
+  const omsetLine = useMemo(() => createSmoothPath(omsetPoints), [omsetPoints])
+  const labaLine = useMemo(() => createSmoothPath(labaPoints), [labaPoints])
 
-  const omsetArea = `${omsetLine} L ${omsetPoints[omsetPoints.length - 1].x} ${height - paddingY} L ${omsetPoints[0].x} ${height - paddingY} Z`
-  const labaArea = `${labaLine} L ${labaPoints[labaPoints.length - 1].x} ${height - paddingY} L ${labaPoints[0].x} ${height - paddingY} Z`
+  const omsetArea =
+    omsetPoints.length > 0
+      ? `${omsetLine} L ${omsetPoints[omsetPoints.length - 1].x} ${height - paddingY} L ${omsetPoints[0].x} ${height - paddingY} Z`
+      : ''
+  const labaArea =
+    labaPoints.length > 0
+      ? `${labaLine} L ${labaPoints[labaPoints.length - 1].x} ${height - paddingY} L ${labaPoints[0].x} ${height - paddingY} Z`
+      : ''
+
+  const hasData = totalPemasukan > 0 || totalPengeluaran > 0
 
   return (
     <div className="bg-white rounded-3xl p-6 border border-slate-100/90 shadow-[0_10px_30px_rgba(101,52,217,0.04)] flex flex-col justify-between h-full select-none">
@@ -72,7 +147,7 @@ export function FinancialAreaChart() {
             <span>Grafik Keuangan &amp; Laba</span>
           </h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            Perbandingan omset penjualan vs margin laba bersih 7 hari
+            Perbandingan live omset penjualan vs laba toko
           </p>
         </div>
 
@@ -90,114 +165,132 @@ export function FinancialAreaChart() {
       </div>
 
       {/* Dual Area/Line Chart SVG */}
-      <div className="relative w-full flex-1 flex items-center justify-center my-1">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="w-full h-auto max-h-[145px] overflow-visible"
-        >
-          <defs>
-            <linearGradient id="omsetAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#6534d9" stopOpacity="0.2" />
-              <stop offset="100%" stopColor="#6534d9" stopOpacity="0.0" />
-            </linearGradient>
-            <linearGradient id="labaAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
-              <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-
-          {/* Reference Lines */}
-          {[1000, 2500, 4000].map((val) => {
-            const y = height - paddingY - (val / maxVal) * (height - paddingY * 2)
-            return (
-              <line
-                key={val}
-                x1={paddingX}
-                y1={y}
-                x2={width - paddingX}
-                y2={y}
-                stroke="#f1f5f9"
-                strokeDasharray="3 3"
-              />
-            )
-          })}
-
-          {/* Areas */}
-          <path d={omsetArea} fill="url(#omsetAreaGrad)" />
-          <path d={labaArea} fill="url(#labaAreaGrad)" />
-
-          {/* Lines */}
-          <path
-            d={omsetLine}
-            fill="none"
-            stroke="#6534d9"
-            strokeWidth="3"
-            strokeLinecap="round"
-          />
-          <path
-            d={labaLine}
-            fill="none"
-            stroke="#10b981"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-          />
-
-          {/* Points & Day Labels */}
-          {FINANCIAL_DATA.map((item, index) => {
-            const op = omsetPoints[index]
-            const lp = labaPoints[index]
-            const isHovered = hoveredDay?.day === item.day
-
-            return (
-              <g key={item.day}>
-                <circle
-                  cx={op.x}
-                  cy={op.y}
-                  r={isHovered ? 5.5 : 3}
-                  fill="#ffffff"
-                  stroke="#6534d9"
-                  strokeWidth="2"
-                  className="transition-all cursor-pointer"
-                  onMouseEnter={() => setHoveredDay(item)}
-                  onMouseLeave={() => setHoveredDay(null)}
-                />
-                <circle
-                  cx={lp.x}
-                  cy={lp.y}
-                  r={isHovered ? 5.5 : 3}
-                  fill="#ffffff"
-                  stroke="#10b981"
-                  strokeWidth="2"
-                  className="transition-all cursor-pointer"
-                  onMouseEnter={() => setHoveredDay(item)}
-                  onMouseLeave={() => setHoveredDay(null)}
-                />
-                <text
-                  x={op.x}
-                  y={height - 4}
-                  fontSize="10"
-                  fill="#64748b"
-                  textAnchor="middle"
-                  fontWeight="600"
-                >
-                  {item.day}
-                </text>
-              </g>
-            )
-          })}
-        </svg>
-
-        {/* Hover Tooltip */}
-        {hoveredDay && (
-          <div className="absolute top-1 right-2 bg-slate-900/95 backdrop-blur-md text-white text-[11px] font-medium px-3 py-1.5 rounded-xl shadow-xl border border-slate-700 pointer-events-none flex items-center gap-3">
-            <span className="font-bold text-slate-300">{hoveredDay.day}:</span>
-            <span className="text-purple-300">
-              Omset: Rp {(hoveredDay.omset * 1000).toLocaleString('id-ID')}
-            </span>
-            <span className="text-emerald-300">
-              Laba: Rp {(hoveredDay.laba * 1000).toLocaleString('id-ID')}
-            </span>
+      <div className="relative w-full flex-1 flex items-center justify-center my-1 min-h-[140px]">
+        {!hasData ? (
+          <div className="text-center text-xs text-slate-400 font-medium py-6">
+            Belum ada data riwayat keuangan tercatat
           </div>
+        ) : (
+          <>
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              className="w-full h-auto max-h-[145px] overflow-visible"
+            >
+              <defs>
+                <linearGradient id="omsetAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#6534d9" stopOpacity="0.2" />
+                  <stop offset="100%" stopColor="#6534d9" stopOpacity="0.0" />
+                </linearGradient>
+                <linearGradient id="labaAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
+                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.0" />
+                </linearGradient>
+              </defs>
+
+              {/* Reference Lines */}
+              {[0.25, 0.6, 1].map((ratio) => {
+                const val = Math.round(maxVal * ratio)
+                const y =
+                  height -
+                  paddingY -
+                  (val / maxVal) * (height - paddingY * 2)
+                return (
+                  <line
+                    key={ratio}
+                    x1={paddingX}
+                    y1={y}
+                    x2={width - paddingX}
+                    y2={y}
+                    stroke="#f1f5f9"
+                    strokeDasharray="3 3"
+                  />
+                )
+              })}
+
+              {/* Areas */}
+              {omsetArea && <path d={omsetArea} fill="url(#omsetAreaGrad)" />}
+              {labaArea && <path d={labaArea} fill="url(#labaAreaGrad)" />}
+
+              {/* Lines */}
+              {omsetLine && (
+                <path
+                  d={omsetLine}
+                  fill="none"
+                  stroke="#6534d9"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+              )}
+              {labaLine && (
+                <path
+                  d={labaLine}
+                  fill="none"
+                  stroke="#10b981"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                />
+              )}
+
+              {/* Points & Day Labels */}
+              {financialData.map((item, index) => {
+                const op = omsetPoints[index]
+                const lp = labaPoints[index]
+                const isHovered = hoveredDay?.day === item.day
+
+                return (
+                  <g key={item.day}>
+                    <circle
+                      cx={op.x}
+                      cy={op.y}
+                      r={isHovered ? 5.5 : 3}
+                      fill="#ffffff"
+                      stroke="#6534d9"
+                      strokeWidth="2"
+                      className="transition-all cursor-pointer"
+                      onMouseEnter={() => setHoveredDay(item)}
+                      onMouseLeave={() => setHoveredDay(null)}
+                    />
+                    <circle
+                      cx={lp.x}
+                      cy={lp.y}
+                      r={isHovered ? 5.5 : 3}
+                      fill="#ffffff"
+                      stroke="#10b981"
+                      strokeWidth="2"
+                      className="transition-all cursor-pointer"
+                      onMouseEnter={() => setHoveredDay(item)}
+                      onMouseLeave={() => setHoveredDay(null)}
+                    />
+                    <text
+                      x={op.x}
+                      y={height - 4}
+                      fontSize="10"
+                      fill="#64748b"
+                      textAnchor="middle"
+                      fontWeight="600"
+                    >
+                      {item.day}
+                    </text>
+                  </g>
+                )
+              })}
+            </svg>
+
+            {/* Hover Tooltip */}
+            {hoveredDay && (
+              <div className="absolute top-1 right-2 bg-slate-900/95 backdrop-blur-md text-white text-[11px] font-medium px-3 py-1.5 rounded-xl shadow-xl border border-slate-700 pointer-events-none flex items-center gap-3">
+                <span className="font-bold text-slate-300">
+                  {hoveredDay.day}:
+                </span>
+                <span className="text-purple-300">
+                  Omset: Rp {(hoveredDay.omset * 1000).toLocaleString('id-ID')}
+                </span>
+                <span className="text-emerald-300">
+                  Laba: Rp {(hoveredDay.laba * 1000).toLocaleString('id-ID')}
+                </span>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -209,8 +302,8 @@ export function FinancialAreaChart() {
             <span>Pemasukan</span>
             <ArrowUpRight className="w-3.5 h-3.5 text-purple-600" />
           </div>
-          <p className="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5">
-            Rp 18.450.000
+          <p className="text-xs sm:text-sm font-extrabold text-slate-900 mt-0.5 truncate">
+            Rp {totalPemasukan.toLocaleString('id-ID')}
           </p>
         </div>
 
@@ -220,8 +313,8 @@ export function FinancialAreaChart() {
             <span>Pengeluaran</span>
             <ArrowDownRight className="w-3.5 h-3.5 text-slate-400" />
           </div>
-          <p className="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5">
-            Rp 13.200.000
+          <p className="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 truncate">
+            Rp {totalPengeluaran.toLocaleString('id-ID')}
           </p>
         </div>
 
@@ -231,8 +324,8 @@ export function FinancialAreaChart() {
             <span>Laba Bersih</span>
             <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
           </div>
-          <p className="text-xs sm:text-sm font-extrabold text-emerald-900 mt-0.5">
-            Rp 5.250.000
+          <p className="text-xs sm:text-sm font-extrabold text-emerald-900 mt-0.5 truncate">
+            Rp {labaBersih.toLocaleString('id-ID')}
           </p>
         </div>
       </div>

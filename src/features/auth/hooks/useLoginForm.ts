@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../../services/api'
 import { loginSchema, type LoginFormData } from '../schemas/loginSchema'
-import { registeredAccounts, type UserAccount } from '../data/registeredAccounts'
+import type { UserAccount } from '../data/registeredAccounts'
 
 export function useLoginForm() {
   const navigate = useNavigate()
@@ -106,29 +106,11 @@ export function useLoginForm() {
       showToast(`✅ Login berhasil! Selamat datang, ${account.displayName}.`)
       navigate('/dashboard')
     } catch (err: any) {
-      // Coba fallback akun lokal terdaftar
-      const matchedAccount = registeredAccounts.find(
-        (acc) =>
-          acc.username.trim().toLowerCase() === formData.username.trim().toLowerCase() &&
-          acc.password === formData.password
-      )
-
-      if (matchedAccount) {
-        setCurrentUser(matchedAccount)
-        try {
-          if (formData.rememberDevice) {
-            localStorage.setItem('udulfa_active_user', JSON.stringify(matchedAccount))
-          } else {
-            sessionStorage.setItem('udulfa_active_user', JSON.stringify(matchedAccount))
-          }
-        } catch {
-          // ignore
-        }
-        showToast(`✅ Login berhasil! Selamat datang, ${matchedAccount.displayName} (${matchedAccount.role}).`)
-        navigate('/dashboard')
-      } else {
-        setErrors({ general: err.message || 'Username atau password salah' })
-      }
+      setErrors({
+        general:
+          err.message ||
+          'Gagal masuk ke akun. Pastikan koneksi ke server backend stabil dan kredensial benar.',
+      })
     } finally {
       setIsSubmitting(false)
     }

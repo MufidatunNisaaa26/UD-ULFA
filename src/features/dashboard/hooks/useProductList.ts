@@ -215,7 +215,11 @@ export function useProductList({
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0]
       setSelectedFile(file)
-      setSelectedImagePreview(URL.createObjectURL(file))
+      const reader = new FileReader()
+      reader.onload = () => {
+        setSelectedImagePreview(reader.result as string)
+      }
+      reader.readAsDataURL(file)
       setPreviewType(undefined)
     }
   }
@@ -226,7 +230,11 @@ export function useProductList({
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const file = e.dataTransfer.files[0]
       setSelectedFile(file)
-      setSelectedImagePreview(URL.createObjectURL(file))
+      const reader = new FileReader()
+      reader.onload = () => {
+        setSelectedImagePreview(reader.result as string)
+      }
+      reader.readAsDataURL(file)
       setPreviewType(undefined)
     }
   }

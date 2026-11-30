@@ -29,162 +29,29 @@ export interface ProductItem {
   customImageUrl?: string
 }
 
-export const INITIAL_MOCK_PRODUCTS: ProductItem[] = [
-  {
-    id: 'PRD-001',
-    no: 1,
-    sku: 'ATK-SIDU-38',
-    namaProduk: 'Buku Tulis SiDU',
-    kategori: 'ATK',
-    harga: 35000,
-    hargaBeli: 28000,
-    stokJumlah: 48,
-    stokSatuan: 'Pak',
-    stokText: '48 Pak',
-    imageType: 'buku-sidu',
-  },
-  {
-    id: 'PRD-002',
-    no: 2,
-    sku: 'PJN-MORI-12',
-    namaProduk: 'Kain Kafan Mori',
-    kategori: 'Perlengkapan Jenazah',
-    harga: 565000,
-    hargaBeli: 480000,
-    stokJumlah: 14,
-    stokSatuan: 'Roll',
-    stokText: '14 Roll',
-    imageType: 'kain-kafan',
-  },
-  {
-    id: 'PRD-003',
-    no: 3,
-    sku: 'PAK-PRAMUKA-L',
-    namaProduk: 'Seragam Pramuka',
-    kategori: 'Perlengkapan Sekolah',
-    harga: 75000,
-    hargaBeli: 60000,
-    stokJumlah: 4,
-    stokSatuan: 'Pcs',
-    stokText: '4 Pcs',
-    imageType: 'seragam-pramuka',
-  },
-  {
-    id: 'PRD-004',
-    no: 4,
-    sku: 'ATK-FABER-2B',
-    namaProduk: 'Pensil 2B Faber',
-    kategori: 'ATK',
-    harga: 52000,
-    hargaBeli: 42000,
-    stokJumlah: 28,
-    stokSatuan: 'Lusin',
-    stokText: '28 Lusin',
-    imageType: 'pensil-faber',
-  },
-  {
-    id: 'PRD-005',
-    no: 5,
-    sku: 'ATK-SNOWMAN-M',
-    namaProduk: 'Spidol Snowman',
-    kategori: 'ATK',
-    harga: 11000,
-    hargaBeli: 8500,
-    stokJumlah: 85,
-    stokSatuan: 'Pcs',
-    stokText: '85 Pcs',
-    imageType: 'spidol-snowman',
-  },
-  {
-    id: 'PRD-006',
-    no: 6,
-    sku: 'PJN-KASTURI-100',
-    namaProduk: 'Minyak Wangi Jenazah',
-    kategori: 'Perlengkapan Jenazah',
-    harga: 45000,
-    hargaBeli: 35000,
-    stokJumlah: 19,
-    stokSatuan: 'Botol',
-    stokText: '19 Botol',
-    imageType: 'minyak-wangi',
-  },
-  {
-    id: 'PRD-007',
-    no: 7,
-    sku: 'PRL-TAS-POLO',
-    namaProduk: 'Tas Ransel Sekolah',
-    kategori: 'Perlengkapan Sekolah',
-    harga: 135000,
-    hargaBeli: 105000,
-    stokJumlah: 0,
-    stokSatuan: 'Pcs',
-    stokText: '0 Pcs',
-    imageType: 'tas-ransel',
-  },
-  {
-    id: 'PRD-008',
-    no: 8,
-    sku: 'PJN-KAPAS-500',
-    namaProduk: 'Kapas Gulung Medis',
-    kategori: 'Perlengkapan Jenazah',
-    harga: 28000,
-    hargaBeli: 21000,
-    stokJumlah: 32,
-    stokSatuan: 'Roll',
-    stokText: '32 Roll',
-    imageType: 'kapas-medis',
-  },
-  {
-    id: 'PRD-009',
-    no: 9,
-    sku: 'ATK-JOYKO-B40',
-    namaProduk: 'Penghapus Joyko',
-    kategori: 'ATK',
-    harga: 18000,
-    hargaBeli: 14000,
-    stokJumlah: 50,
-    stokSatuan: 'Pak',
-    stokText: '50 Pak',
-    imageType: 'penghapus-joyko',
-  },
-  {
-    id: 'PRD-010',
-    no: 10,
-    sku: 'PAK-SD-MP-02',
-    namaProduk: 'Seragam Merah Putih',
-    kategori: 'Perlengkapan Sekolah',
-    harga: 70000,
-    hargaBeli: 55000,
-    stokJumlah: 6,
-    stokSatuan: 'Pcs',
-    stokText: '6 Pcs',
-    imageType: 'seragam-merah-putih',
-  },
-  {
-    id: 'PRD-011',
-    no: 11,
-    sku: 'PJN-TIKAR-2M',
-    namaProduk: 'Tikar Pandan Jenazah',
-    kategori: 'Perlengkapan Jenazah',
-    harga: 85000,
-    hargaBeli: 65000,
-    stokJumlah: 8,
-    stokSatuan: 'Lembar',
-    stokText: '8 Lembar',
-    imageType: 'tikar-pandan',
-  },
-]
+// Data dummy telah dihapus. Semua data produk disinkronkan langsung dari Backend API (/api/produk).
+export const INITIAL_MOCK_PRODUCTS: ProductItem[] = []
 
 function loadLocalProducts(): ProductItem[] {
   try {
     const raw = localStorage.getItem('udulfa_local_products')
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed)) {
+        // Bersihkan jika masih menyimpan data dummy lama
+        const isMock = parsed.some(
+          (p: any) => p.sku === 'ATK-SIDU-38' || p.sku === 'PJN-MORI-12' || p.id === 'PRD-001'
+        )
+        if (isMock) {
+          localStorage.removeItem('udulfa_local_products')
+          return []
+        }
+        return parsed
+      }
     }
-    return INITIAL_MOCK_PRODUCTS
+    return []
   } catch {
-    return INITIAL_MOCK_PRODUCTS
+    return []
   }
 }
 
@@ -368,7 +235,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
   },
 
   resetProducts: () => {
-    saveLocalProducts(INITIAL_MOCK_PRODUCTS)
-    set({ products: INITIAL_MOCK_PRODUCTS })
+    localStorage.removeItem('udulfa_local_products')
+    set({ products: [] })
   },
 }))

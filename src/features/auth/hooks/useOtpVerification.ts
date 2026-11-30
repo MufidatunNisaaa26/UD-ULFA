@@ -171,6 +171,7 @@ export function useOtpVerification() {
     }
 
     setIsSubmitting(true)
+    sessionStorage.setItem('udulfa_reset_otp', fullOtp)
     setTimeout(() => {
       setIsSubmitting(false)
       showToast('✅ Kode OTP Berhasil Diverifikasi! Membuka sesi buat kata sandi baru...')

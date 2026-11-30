@@ -27,29 +27,40 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 
   const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  })
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 10000)
 
-  // Parse response
-  let data: any = null
-  const contentType = response.headers.get('content-type')
-  if (contentType && contentType.includes('application/json')) {
-    data = await response.json()
-  } else {
-    data = await response.text()
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers,
+      signal: options.signal || controller.signal,
+    })
+
+    clearTimeout(timeoutId)
+
+    // Parse response
+    let data: any = null
+    const contentType = response.headers.get('content-type')
+    if (contentType && contentType.includes('application/json')) {
+      data = await response.json()
+    } else {
+      data = await response.text()
+    }
+
+    if (!response.ok) {
+      const errorMsg =
+        (data && typeof data === 'object' && (data.error || data.message)) ||
+        (typeof data === 'string' && data) ||
+        `Request failed with status ${response.status}`
+      throw new Error(errorMsg)
+    }
+
+    return data as T
+  } catch (err: any) {
+    clearTimeout(timeoutId)
+    throw err
   }
-
-  if (!response.ok) {
-    const errorMsg =
-      (data && typeof data === 'object' && (data.error || data.message)) ||
-      (typeof data === 'string' && data) ||
-      `Request failed with status ${response.status}`
-    throw new Error(errorMsg)
-  }
-
-  return data as T
 }
 
 // Tipe Data Model API

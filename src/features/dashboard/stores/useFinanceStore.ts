@@ -12,17 +12,29 @@ export interface FinancialTransaction {
   nominal: number
 }
 
+// Data dummy telah dihapus. Semua riwayat transaksi keuangan dimuat langsung dari Backend API (/api/laporan & /api/pengeluaran).
+export const INITIAL_MOCK_FINANCE: FinancialTransaction[] = []
+
 function loadLocalFinance(): FinancialTransaction[] {
   try {
     const raw = localStorage.getItem('udulfa_finance_records_v1')
     if (raw) {
       const parsed = JSON.parse(raw)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
-    }
-    const old = localStorage.getItem('udulfa_local_expenses')
-    if (old) {
-      const parsed = JSON.parse(old)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      if (Array.isArray(parsed)) {
+        // Hapus jika ada data dummy lama
+        const isMock = parsed.some(
+          (t: any) =>
+            t.id === 'FT-TRX-20261121-001' ||
+            t.keterangan?.includes('Belanja Stok ATK & Buku SiDU') ||
+            t.keterangan?.includes('Pembelian Kain Kafan Mori')
+        )
+        if (isMock) {
+          localStorage.removeItem('udulfa_finance_records_v1')
+          localStorage.removeItem('udulfa_local_expenses')
+          return []
+        }
+        return parsed
+      }
     }
     return []
   } catch {
@@ -41,6 +53,7 @@ function saveLocalFinance(transactions: FinancialTransaction[]) {
 interface FinanceState {
   transactions: FinancialTransaction[]
   isLoading: boolean
+  error: string | null
   fetchTransactions: () => Promise<void>
   addExpense: (expense: {
     namaKegiatan: string
@@ -55,28 +68,31 @@ interface FinanceState {
     waktu?: string
   }) => void
   deleteExpense: (id: string, backendId?: number) => Promise<boolean>
+  resetFinance: () => void
 }
 
-export const useFinanceStore = create<FinanceState>((set) => ({
+export const useFinanceStore = create<FinanceState>((set, get) => ({
   transactions: loadLocalFinance(),
   isLoading: false,
+  error: null,
 
   fetchTransactions: async () => {
-    set({ isLoading: true })
+    set({ isLoading: true, error: null })
     try {
       const [laporan, expenses] = await Promise.all([
         api.transaksi.getLaporan().catch(() => null),
         api.pengeluaran.getAll().catch(() => null),
       ])
 
-      // Jika API offline (kedua endpoint null/gagal), tetap pertahankan data lokal!
+      // Jika API offline (kedua endpoint gagal), gunakan data lokal
       if (!laporan && !expenses) {
-        set({ transactions: loadLocalFinance(), isLoading: false })
+        const mem = get().transactions
+        set({ transactions: mem && mem.length > 0 ? mem : loadLocalFinance(), isLoading: false })
         return
       }
 
       const pemasukanList: FinancialTransaction[] = (laporan || []).map((trx: ApiTransactionReceipt) => {
-        const d = new Date(trx.tanggal)
+        const d = trx.tanggal ? new Date(trx.tanggal) : new Date()
         const dateStr = d.toLocaleDateString('id-ID', {
           day: '2-digit',
           month: '2-digit',
@@ -99,7 +115,7 @@ export const useFinanceStore = create<FinanceState>((set) => ({
       })
 
       const pengeluaranList: FinancialTransaction[] = (expenses || []).map((exp: ApiExpense) => {
-        const d = new Date(exp.tanggal)
+        const d = exp.tanggal ? new Date(exp.tanggal) : new Date()
         const dateStr = d.toLocaleDateString('id-ID', {
           day: '2-digit',
           month: '2-digit',
@@ -121,16 +137,8 @@ export const useFinanceStore = create<FinanceState>((set) => ({
         }
       })
 
-      // Pertahankan data lokal yang belum ada di backend
-      const currentLocal = loadLocalFinance()
-      const localOnly = currentLocal.filter(
-        (loc) =>
-          !loc.backendId &&
-          !pemasukanList.some((p) => p.keterangan === loc.keterangan) &&
-          !pengeluaranList.some((e) => e.keterangan === loc.keterangan)
-      )
-
-      const merged = [...pemasukanList, ...pengeluaranList, ...localOnly]
+      // Gabungkan dan urutkan transaksi dari yang paling baru
+      const merged = [...pemasukanList, ...pengeluaranList]
         .sort((a, b) => {
           const timeA = a.isoDate ? new Date(a.isoDate).getTime() : 0
           const timeB = b.isoDate ? new Date(b.isoDate).getTime() : 0
@@ -145,7 +153,12 @@ export const useFinanceStore = create<FinanceState>((set) => ({
       set({ transactions: merged, isLoading: false })
     } catch (err: any) {
       console.warn('Gagal memuat laporan transaksi & pengeluaran:', err)
-      set({ transactions: loadLocalFinance(), isLoading: false })
+      const mem = get().transactions
+      set({
+        transactions: mem && mem.length > 0 ? mem : loadLocalFinance(),
+        isLoading: false,
+        error: err.message || 'Gagal sinkron keuangan dari server',
+      })
     }
   },
 
@@ -176,8 +189,7 @@ export const useFinanceStore = create<FinanceState>((set) => ({
       nominal,
     }
 
-    // Selalu simpan di lokal terlebih dahulu agar data langsung tampil & persisten!
-    const currentLocal = loadLocalFinance()
+    const currentLocal = get().transactions.length > 0 ? get().transactions : loadLocalFinance()
     const updated = [newTx, ...currentLocal].map((t, idx) => ({ ...t, no: idx + 1 }))
     saveLocalFinance(updated)
     set({ transactions: updated })
@@ -188,6 +200,8 @@ export const useFinanceStore = create<FinanceState>((set) => ({
         jumlah: nominal,
         tanggal: isoDate,
       })
+      // Refresh setelah berhasil disimpan di server
+      get().fetchTransactions()
       return true
     } catch (err) {
       console.warn('Backend API offline, pengeluaran tersimpan aman di lokal:', err)
@@ -220,28 +234,36 @@ export const useFinanceStore = create<FinanceState>((set) => ({
       nominal,
     }
 
-    const currentLocal = loadLocalFinance()
+    const currentLocal = get().transactions.length > 0 ? get().transactions : loadLocalFinance()
     const updated = [newTx, ...currentLocal].map((t, idx) => ({ ...t, no: idx + 1 }))
     saveLocalFinance(updated)
     set({ transactions: updated })
   },
 
   deleteExpense: async (id: string, backendId?: number) => {
-    const currentLocal = loadLocalFinance()
+    const currentLocal = get().transactions.length > 0 ? get().transactions : loadLocalFinance()
     const updated = currentLocal
       .filter((tx) => tx.id !== id)
       .map((t, idx) => ({ ...t, no: idx + 1 }))
     saveLocalFinance(updated)
     set({ transactions: updated })
 
-    if (backendId) {
+    const targetId = backendId || (parseInt(id.replace(/\D/g, ''), 10) || null)
+    if (targetId) {
       try {
-        await api.pengeluaran.delete(backendId)
+        await api.pengeluaran.delete(targetId)
+        get().fetchTransactions()
         return true
       } catch (err) {
         console.warn('Gagal menghapus pengeluaran di server:', err)
       }
     }
     return true
+  },
+
+  resetFinance: () => {
+    localStorage.removeItem('udulfa_finance_records_v1')
+    localStorage.removeItem('udulfa_local_expenses')
+    set({ transactions: [] })
   },
 }))

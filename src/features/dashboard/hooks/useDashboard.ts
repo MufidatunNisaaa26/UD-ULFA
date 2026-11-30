@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { api } from '../../../services/api'
 import type { UserAccount } from '../../auth/data/registeredAccounts'
 import { useProductStore } from '../stores/useProductStore'
 import { useFinanceStore } from '../stores/useFinanceStore'
+import { useTransactionStore } from '../stores/useTransactionStore'
 
 export type DashboardSubView =
   | 'overview'
@@ -28,6 +30,25 @@ export function useDashboard() {
   useEffect(() => {
     useProductStore.getState().fetchProducts()
     useFinanceStore.getState().fetchTransactions()
+    useTransactionStore.getState().fetchTransactions()
+
+    // Verifikasi token & user aktif jika ada token
+    const token = localStorage.getItem('udulfa_token')
+    if (token) {
+      api.auth.getMe().then((res) => {
+        if (res && res.user) {
+          const acc: UserAccount = {
+            username: res.user.username,
+            displayName: res.user.nama || res.user.username,
+            role: (res.user.role as any) || 'Owner',
+            email: res.user.email,
+          }
+          localStorage.setItem('udulfa_active_user', JSON.stringify(acc))
+        }
+      }).catch(() => {
+        // Token expired / offline
+      })
+    }
   }, [])
 
   const [activeUser] = useState<UserAccount>(() => {
@@ -43,10 +64,9 @@ export function useDashboard() {
     }
 
     return {
-      username: 'UDULFA',
-      displayName: 'UD ULFA',
-      password: '',
-      role: 'Owner',
+      username: 'Pengguna',
+      displayName: 'Kasir UD ULFA',
+      role: 'Kasir',
     }
   })
 
@@ -99,6 +119,8 @@ export function useDashboard() {
 
   const handleConfirmLogout = () => {
     setIsLogoutModalOpen(false)
+    // Revoke token di sisi server
+    api.auth.logout().catch(() => {})
     localStorage.removeItem('udulfa_active_user')
     localStorage.removeItem('udulfa_token')
     sessionStorage.removeItem('udulfa_active_user')

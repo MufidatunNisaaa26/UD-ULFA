@@ -18,21 +18,51 @@ export interface SecurityInfo {
 interface SettingsState {
   accountInfo: AccountInfo
   securityInfo: SecurityInfo
+  setAccountInfo: (info: Partial<AccountInfo>) => void
 }
 
-export const useSettingsStore = create<SettingsState>(() => ({
-  accountInfo: {
-    username: 'UDULFA',
-    email: 'Belum didaftarkan',
+function getInitialAccountInfo(): AccountInfo {
+  try {
+    const raw =
+      localStorage.getItem('udulfa_active_user') ||
+      sessionStorage.getItem('udulfa_active_user')
+    if (raw) {
+      const user = JSON.parse(raw)
+      return {
+        username: user.username || 'Pengguna',
+        email: user.email || 'Terdaftar via API',
+        whatsapp: '+62 812-3456-7890',
+        tanggalDibuat: 'Akun Aktif',
+        statusAkun: user.role || 'Kasir',
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return {
+    username: 'Kasir UD Ulfa',
+    email: 'admin@udulfa.com',
     whatsapp: 'Belum didaftarkan',
-    tanggalDibuat: '19 November 2026',
+    tanggalDibuat: 'Hari ini',
     statusAkun: 'Aktif',
-  },
+  }
+}
+
+export const useSettingsStore = create<SettingsState>((set) => ({
+  accountInfo: getInitialAccountInfo(),
   securityInfo: {
     passwordMasked: '••••••••••',
     isVerified: true,
-    terakhirLogin: '11 November 2026, 08:30 WIB',
+    terakhirLogin: new Date().toLocaleDateString('id-ID', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }) + ', ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
     statusSesi: 'Sesi Aktif',
   },
+  setAccountInfo: (info) =>
+    set((state) => ({
+      accountInfo: { ...state.accountInfo, ...info },
+    })),
 }))
-

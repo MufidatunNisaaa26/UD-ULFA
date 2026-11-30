@@ -1,107 +1,16 @@
 import { useState, useMemo } from 'react'
 import { Search } from 'lucide-react'
+import { useFinanceStore, type FinancialTransaction } from '../stores/useFinanceStore'
 
-export interface FinancialTransaction {
-  no: number
-  tanggalWaktu: string
-  keterangan: string
-  kategori: 'Pemasukan' | 'Pengeluaran'
-  nominal: number
-}
-
-const FINANCIAL_TRANSACTIONS: FinancialTransaction[] = [
-  {
-    no: 1,
-    tanggalWaktu: '9 Nov 2026, 16:45',
-    keterangan: 'Penjualan',
-    kategori: 'Pemasukan',
-    nominal: 350000,
-  },
-  {
-    no: 2,
-    tanggalWaktu: '9 Nov 2026, 15:30',
-    keterangan: 'Belanja Seragam',
-    kategori: 'Pengeluaran',
-    nominal: 500000,
-  },
-  {
-    no: 3,
-    tanggalWaktu: '9 Nov 2026, 14:50',
-    keterangan: 'Penjualan',
-    kategori: 'Pemasukan',
-    nominal: 180000,
-  },
-  {
-    no: 4,
-    tanggalWaktu: '9 Nov 2026, 14:15',
-    keterangan: 'Belanja Seragam',
-    kategori: 'Pengeluaran',
-    nominal: 1350000,
-  },
-  {
-    no: 5,
-    tanggalWaktu: '9 Nov 2026, 13:40',
-    keterangan: 'Penjualan',
-    kategori: 'Pemasukan',
-    nominal: 420000,
-  },
-  {
-    no: 6,
-    tanggalWaktu: '9 Nov 2026, 12:45',
-    keterangan: 'Penjualan',
-    kategori: 'Pemasukan',
-    nominal: 210000,
-  },
-  {
-    no: 7,
-    tanggalWaktu: '9 Nov 2026, 12:00',
-    keterangan: 'Belanja Perlengkapan Sekolah',
-    kategori: 'Pengeluaran',
-    nominal: 220000,
-  },
-  {
-    no: 8,
-    tanggalWaktu: '9 Nov 2026, 11:40',
-    keterangan: 'Penjualan',
-    kategori: 'Pemasukan',
-    nominal: 310000,
-  },
-  {
-    no: 9,
-    tanggalWaktu: '9 Nov 2026, 11:10',
-    keterangan: 'Belanja ATK',
-    kategori: 'Pengeluaran',
-    nominal: 650000,
-  },
-  {
-    no: 10,
-    tanggalWaktu: '9 Nov 2026, 10:45',
-    keterangan: 'Penjualan',
-    kategori: 'Pemasukan',
-    nominal: 175000,
-  },
-  {
-    no: 11,
-    tanggalWaktu: '9 Nov 2026, 10:25',
-    keterangan: 'Penjualan',
-    kategori: 'Pemasukan',
-    nominal: 290000,
-  },
-  {
-    no: 12,
-    tanggalWaktu: '9 Nov 2026, 10:00',
-    keterangan: 'Belanja Perlengkapan Jenazah',
-    kategori: 'Pengeluaran',
-    nominal: 420000,
-  },
-]
+export type { FinancialTransaction }
 
 export function FinancialDetailView() {
+  const { transactions } = useFinanceStore()
   const [searchQuery, setSearchQuery] = useState('')
 
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.toLowerCase().trim()
-    return FINANCIAL_TRANSACTIONS.filter((trx) => {
+    return transactions.filter((trx) => {
       return (
         trx.keterangan.toLowerCase().includes(q) ||
         trx.tanggalWaktu.toLowerCase().includes(q) ||
@@ -109,7 +18,7 @@ export function FinancialDetailView() {
         trx.nominal.toString().includes(q)
       )
     })
-  }, [searchQuery])
+  }, [transactions, searchQuery])
 
   return (
     <div className="bg-white rounded-[15px] p-4 sm:p-5 lg:p-6 shadow-[0_4px_24px_rgba(103,62,232,0.04)] border border-purple-100/40 flex flex-col h-full min-h-0 select-none pb-1 overflow-hidden">
@@ -163,7 +72,7 @@ export function FinancialDetailView() {
 
                 return (
                   <tr
-                    key={trx.no}
+                    key={trx.id || trx.no}
                     className="hover:bg-[#faf8fe] transition-colors"
                   >
                     {/* NO. */}

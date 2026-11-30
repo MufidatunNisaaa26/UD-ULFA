@@ -1,19 +1,41 @@
 import { create } from 'zustand'
+import { api, type ApiTransactionReceipt } from '../../../services/api'
 import type { TransactionItem, CheckoutFormValues } from '../schemas/transactionSchema'
 import { useFinanceStore } from './useFinanceStore'
 import { useProductStore } from './useProductStore'
 
 export interface CompletedTransaction extends CheckoutFormValues {
   id: string
+  backendId?: number
   date: string
   time: string
   cashierName: string
 }
 
+// Data dummy telah dihapus. Semua transaksi dimuat langsung dari Backend API (/api/laporan).
+export const INITIAL_COMPLETED_TRANSACTIONS: CompletedTransaction[] = []
+
 function loadLocalTransactions(): CompletedTransaction[] {
   try {
     const raw = localStorage.getItem('udulfa_local_completed_transactions_v1')
-    return raw ? JSON.parse(raw) : []
+    if (raw) {
+      const parsed = JSON.parse(raw)
+      if (Array.isArray(parsed)) {
+        // Hapus jika ada data dummy lama
+        const isMock = parsed.some(
+          (t: any) =>
+            t.id === '#TRX-20261121-001' ||
+            t.transactionNumber === '#TRX-20261121-001' ||
+            (t.items && t.items.some((i: any) => i.id?.startsWith('cart-trx-001')))
+        )
+        if (isMock) {
+          localStorage.removeItem('udulfa_local_completed_transactions_v1')
+          return []
+        }
+        return parsed
+      }
+    }
+    return []
   } catch {
     return []
   }
@@ -34,6 +56,9 @@ interface TransactionState {
   cartItems: TransactionItem[]
   transactionCount: number
   completedTransactions: CompletedTransaction[]
+  isLoading: boolean
+  error: string | null
+  fetchTransactions: () => Promise<void>
   addItem: (product: {
     id: string
     name: string
@@ -47,16 +72,79 @@ interface TransactionState {
   saveTransaction: (
     checkout: CheckoutFormValues,
     cashierName?: string
-  ) => CompletedTransaction
-  deleteTransaction: (id: string) => void
+  ) => Promise<CompletedTransaction>
+  deleteTransaction: (id: string, backendId?: number) => Promise<boolean>
 }
 
 const INITIAL_CART: TransactionItem[] = []
 
-export const useTransactionStore = create<TransactionState>((set) => ({
+export const useTransactionStore = create<TransactionState>((set, get) => ({
   cartItems: INITIAL_CART,
   transactionCount: loadLocalTransactions().length,
   completedTransactions: loadLocalTransactions(),
+  isLoading: false,
+  error: null,
+
+  fetchTransactions: async () => {
+    set({ isLoading: true, error: null })
+    try {
+      const reports = await api.transaksi.getLaporan()
+      if (Array.isArray(reports)) {
+        const mapped: CompletedTransaction[] = reports.map((r: ApiTransactionReceipt) => {
+          const d = r.tanggal ? new Date(r.tanggal) : new Date()
+          const dateStr = d.toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })
+          const timeStr =
+            d.toLocaleTimeString('id-ID', {
+              hour: '2-digit',
+              minute: '2-digit',
+            }) + ' WIB'
+
+          return {
+            id: r.no_transaksi || String(r.id),
+            backendId: r.id,
+            transactionNumber: r.no_transaksi || `#TRX-${r.id}`,
+            date: dateStr,
+            time: timeStr,
+            cashierName: 'Kasir UD Ulfa',
+            subtotal: Number(r.total_harga) || 0,
+            discount: 0,
+            totalBayar: Number(r.total_harga) || 0,
+            cashReceived: Number(r.uang_diterima) || Number(r.total_harga) || 0,
+            change: Number(r.kembalian) || 0,
+            paymentMethod: (r.metode_pembayaran as any) || 'Tunai',
+            items: (r.items || []).map((it, idx) => ({
+              id: `trx-${r.id}-${idx}`,
+              productId: String(it.produk_id),
+              name: it.nama || `Produk #${it.produk_id}`,
+              unitPrice: it.subtotal && it.jumlah ? it.subtotal / it.jumlah : 0,
+              quantity: it.jumlah,
+              subtotal: it.subtotal || 0,
+            })),
+          }
+        })
+
+        saveLocalTransactions(mapped)
+        set({
+          completedTransactions: mapped,
+          transactionCount: mapped.length,
+          isLoading: false,
+        })
+      } else {
+        set({ completedTransactions: loadLocalTransactions(), isLoading: false })
+      }
+    } catch (err: any) {
+      console.warn('Backend API transaksi offline, menggunakan cache lokal:', err)
+      set({
+        completedTransactions: loadLocalTransactions(),
+        isLoading: false,
+        error: err.message || 'Gagal sinkron transaksi dari server',
+      })
+    }
+  },
 
   addItem: (product) => {
     set((state) => {
@@ -128,9 +216,9 @@ export const useTransactionStore = create<TransactionState>((set) => ({
     set({ cartItems: [] })
   },
 
-  saveTransaction: (checkout, cashierName = 'Kasir UD Ulfa') => {
+  saveTransaction: async (checkout, cashierName = 'Kasir UD Ulfa') => {
     const now = new Date()
-    const record: CompletedTransaction = {
+    let record: CompletedTransaction = {
       ...checkout,
       id: checkout.transactionNumber || `TRX-${Date.now()}`,
       date: now.toLocaleDateString('id-ID', {
@@ -146,11 +234,41 @@ export const useTransactionStore = create<TransactionState>((set) => ({
       cashierName,
     }
 
-    const current = loadLocalTransactions()
+    // 1. Simpan ke backend API
+    try {
+      const numericFallbackId = parseInt(
+        checkout.items[0]?.productId.replace(/\D/g, '') || '1',
+        10
+      )
+      const res = await api.transaksi.create({
+        items: checkout.items.map((item) => ({
+          produk_id:
+            parseInt(item.productId.replace(/\D/g, ''), 10) ||
+            numericFallbackId ||
+            1,
+          jumlah: item.quantity,
+        })),
+        metode_pembayaran: checkout.paymentMethod || 'Tunai',
+        no_transaksi: checkout.transactionNumber,
+        uang_diterima: checkout.cashReceived,
+      })
+
+      if (res && res.id) {
+        record.backendId = res.id
+        if (res.no_transaksi) record.transactionNumber = res.no_transaksi
+      }
+    } catch (err) {
+      console.warn('Gagal simpan transaksi ke server BE, tetap disimpan di lokal:', err)
+    }
+
+    const current =
+      get().completedTransactions.length > 0
+        ? get().completedTransactions
+        : loadLocalTransactions()
     const updated = [record, ...current]
     saveLocalTransactions(updated)
 
-    // 1. Kurangi stok produk secara lokal
+    // 2. Kurangi stok produk secara lokal & sinkronkan
     try {
       const productStore = useProductStore.getState()
       if (productStore && checkout.items) {
@@ -171,7 +289,7 @@ export const useTransactionStore = create<TransactionState>((set) => ({
       console.warn('Gagal kurangi stok lokal:', e)
     }
 
-    // 2. Catat otomatis ke modul Keuangan sebagai Pemasukan
+    // 3. Catat otomatis ke modul Keuangan sebagai Pemasukan
     try {
       useFinanceStore.getState().addIncome({
         noTransaksi: checkout.transactionNumber || record.id,
@@ -190,10 +308,26 @@ export const useTransactionStore = create<TransactionState>((set) => ({
     return record
   },
 
-  deleteTransaction: (id: string) => {
-    const current = loadLocalTransactions()
-    const updated = current.filter((t) => t.id !== id && t.transactionNumber !== id)
+  deleteTransaction: async (id: string, backendId?: number) => {
+    const current =
+      get().completedTransactions.length > 0
+        ? get().completedTransactions
+        : loadLocalTransactions()
+    const updated = current.filter(
+      (t) => t.id !== id && t.transactionNumber !== id
+    )
     saveLocalTransactions(updated)
     set({ completedTransactions: updated })
+
+    const targetId = backendId || (parseInt(id.replace(/\D/g, ''), 10) || null)
+    if (targetId) {
+      try {
+        await api.transaksi.void(targetId)
+        return true
+      } catch (err) {
+        console.warn('Gagal membatalkan transaksi di server:', err)
+      }
+    }
+    return true
   },
 }))

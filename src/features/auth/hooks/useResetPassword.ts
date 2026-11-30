@@ -1,10 +1,10 @@
 import { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { api } from '../../../services/api'
 import {
   resetPasswordSchema,
   type ResetPasswordFormData,
 } from '../schemas/resetPasswordSchema'
-import { registeredAccounts } from '../data/registeredAccounts'
 
 export function useResetPassword() {
   const navigate = useNavigate()
@@ -92,20 +92,31 @@ export function useResetPassword() {
     }
 
     setIsSubmitting(true)
-    setTimeout(() => {
-      setIsSubmitting(false)
+    const email =
+      sessionStorage.getItem('udulfa_reset_email') || 'admin@udulfa.com'
+    const otp = sessionStorage.getItem('udulfa_reset_otp') || '000000'
 
-      // Update password di registeredAccounts untuk UDULFA
-      const account = registeredAccounts.find((acc) => acc.username === 'UDULFA')
-      if (account) {
-        account.password = formData.newPassword
-      }
-
-      showToast('🎉 Kata sandi berhasil diperbarui! Mengalihkan ke login...')
-      setTimeout(() => {
-        navigate('/login')
-      }, 1200)
-    }, 900)
+    api.auth
+      .resetPassword({
+        email,
+        otp,
+        password: formData.newPassword,
+      })
+      .then(() => {
+        setIsSubmitting(false)
+        sessionStorage.removeItem('udulfa_reset_email')
+        sessionStorage.removeItem('udulfa_reset_otp')
+        showToast('🎉 Kata sandi berhasil diperbarui via server! Mengalihkan ke login...')
+        setTimeout(() => {
+          navigate('/login')
+        }, 1200)
+      })
+      .catch((err: any) => {
+        setIsSubmitting(false)
+        showToast(
+          err.message || 'Gagal memperbarui kata sandi. Silakan coba kembali.'
+        )
+      })
   }
 
   return {

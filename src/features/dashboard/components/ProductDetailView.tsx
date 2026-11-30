@@ -63,7 +63,30 @@ export function ProductDetailView() {
     return products.map((prod, idx) => ({
       no: idx + 1,
       waktuInput: 'Tersedia',
-      fotoIcon: '📦',
+      fotoIcon:
+        prod.imageType === 'buku-sidu'
+          ? '📓'
+          : prod.imageType === 'kain-kafan'
+          ? '🧵'
+          : prod.imageType === 'seragam-pramuka'
+          ? '👔'
+          : prod.imageType === 'pensil-faber'
+          ? '✏️'
+          : prod.imageType === 'spidol-snowman'
+          ? '🖊️'
+          : prod.imageType === 'minyak-wangi'
+          ? '🧴'
+          : prod.imageType === 'tas-ransel'
+          ? '🎒'
+          : prod.imageType === 'kapas-medis'
+          ? '🧻'
+          : prod.imageType === 'penghapus-joyko'
+          ? '🧼'
+          : prod.imageType === 'seragam-merah-putih'
+          ? '👕'
+          : prod.imageType === 'tikar-pandan'
+          ? '🎋'
+          : '📦',
       namaProduk: prod.namaProduk,
       kategori: prod.kategori as 'ATK' | 'Perlengkapan Sekolah' | 'Perlengkapan Jenazah',
       jumlahMasuk: `${prod.stokJumlah} ${prod.stokSatuan}`,

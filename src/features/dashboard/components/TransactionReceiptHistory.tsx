@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useMemo } from 'react'
 import { ReceiptText, ChevronRight } from 'lucide-react'
-import { api } from '../../../services/api'
 import { useTransactionStore } from '../stores/useTransactionStore'
 
 interface TransactionReceiptHistoryProps {
@@ -18,58 +17,21 @@ interface ReceiptItem {
 export function TransactionReceiptHistory({
   onViewAll,
 }: TransactionReceiptHistoryProps) {
-  const { completedTransactions } = useTransactionStore()
-  const [receipts, setReceipts] = useState<ReceiptItem[]>([])
+  const completedTransactions = useTransactionStore(
+    (state) => state.completedTransactions
+  )
 
-  useEffect(() => {
-    let isMounted = true
-
-    api.transaksi
-      .getLaporan()
-      .then((data) => {
-        if (!isMounted) return
-        if (Array.isArray(data) && data.length > 0) {
-          const mapped = data.slice(0, 3).map((r) => {
-            const d = new Date(r.tanggal)
-            const time = d.toLocaleTimeString('id-ID', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })
-            return {
-              id: r.no_transaksi,
-              itemsSummary: 'Transaksi Kasir POS',
-              time,
-              amount: `Rp ${Number(r.total_harga).toLocaleString('id-ID')}`,
-              method: r.metode_pembayaran || 'Tunai',
-            }
-          })
-          setReceipts(mapped)
-        } else {
-          fallbackLocal()
-        }
-      })
-      .catch(() => {
-        if (!isMounted) return
-        fallbackLocal()
-      })
-
-    function fallbackLocal() {
-      const mapped = completedTransactions.slice(0, 3).map((r) => ({
-        id: r.transactionNumber || r.id,
-        itemsSummary:
-          r.items && r.items.length > 0
-            ? `${r.items.length} Barang (${r.items[0].name}${r.items.length > 1 ? ', ...' : ''})`
-            : 'Transaksi Kasir POS',
-        time: r.time,
-        amount: `Rp ${Number(r.totalBayar).toLocaleString('id-ID')}`,
-        method: r.paymentMethod || 'Tunai',
-      }))
-      setReceipts(mapped)
-    }
-
-    return () => {
-      isMounted = false
-    }
+  const receipts: ReceiptItem[] = useMemo(() => {
+    return completedTransactions.slice(0, 3).map((r) => ({
+      id: r.transactionNumber || r.id,
+      itemsSummary:
+        r.items && r.items.length > 0
+          ? `${r.items.length} Barang (${r.items[0].name}${r.items.length > 1 ? ', ...' : ''})`
+          : 'Transaksi Kasir POS',
+      time: r.time,
+      amount: `Rp ${Number(r.totalBayar).toLocaleString('id-ID')}`,
+      method: r.paymentMethod || 'Tunai',
+    }))
   }, [completedTransactions])
 
   return (
@@ -86,62 +48,69 @@ export function TransactionReceiptHistory({
         </div>
       </div>
 
-      {/* Konten Daftar Struk Ringkas */}
-      <div className="flex-1 min-h-0 flex flex-col justify-center gap-2 overflow-hidden">
-        {receipts.length > 0 ? (
-          receipts.map((item) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between p-2.5 sm:p-3 bg-[#faf8fe] rounded-[15px] border border-purple-100/60 hover:bg-[#f3edfd] transition-colors"
-            >
-              <div className="grid grid-cols-12 items-center w-full gap-2">
-                {/* ID Struk */}
-                <span className="col-span-4 font-bold text-xs sm:text-sm text-slate-800 truncate">
-                  {item.id}
-                </span>
+      {/* Table Content */}
+      <div className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
+        {/* Table Head */}
+        <div className="grid grid-cols-12 text-[10px] sm:text-[11px] font-bold text-slate-400 uppercase tracking-wider pb-2 border-b border-slate-100 px-1 shrink-0">
+          <div className="col-span-4">No. Struk</div>
+          <div className="col-span-3 text-center">Waktu</div>
+          <div className="col-span-3 text-right">Nominal</div>
+          <div className="col-span-2 text-right">Metode</div>
+        </div>
 
-                {/* Jam */}
-                <span className="col-span-3 text-center text-xs text-slate-500 whitespace-nowrap">
+        {/* Rows */}
+        <div className="divide-y divide-slate-100/80 flex-1 flex flex-col justify-center">
+          {receipts.length === 0 ? (
+            <div className="py-6 text-center text-xs text-slate-400 font-medium">
+              Belum ada riwayat transaksi
+            </div>
+          ) : (
+            receipts.map((item) => (
+              <div
+                key={item.id}
+                className="grid grid-cols-12 items-center py-2 px-1 hover:bg-[#faf8fe] rounded-[10px] transition-colors"
+              >
+                <div className="col-span-4 pr-1 min-w-0">
+                  <p className="text-xs font-bold text-slate-800 leading-tight truncate">
+                    {item.id}
+                  </p>
+                  <p className="text-[10px] text-slate-400 font-medium truncate mt-0.5">
+                    {item.itemsSummary}
+                  </p>
+                </div>
+
+                <div className="col-span-3 text-center text-xs font-medium text-slate-500 whitespace-nowrap">
                   {item.time}
-                </span>
+                </div>
 
-                {/* Total Bayar */}
-                <span className="col-span-3 text-right font-bold text-xs sm:text-sm text-[#673ee8] whitespace-nowrap">
+                <div className="col-span-3 text-right text-xs font-bold text-[#673ee8] whitespace-nowrap">
                   {item.amount}
-                </span>
+                </div>
 
-                {/* Metode Pembayaran */}
-                <div className="col-span-2 flex justify-end">
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-purple-100/80 text-[#673ee8] border border-purple-200/50 whitespace-nowrap">
+                <div className="col-span-2 text-right">
+                  <span className="inline-block px-2 sm:px-2.5 py-0.5 rounded-[15px] bg-[#f4effe] text-[#673ee8] text-[9.5px] sm:text-[11px] font-semibold whitespace-nowrap">
                     {item.method}
                   </span>
                 </div>
               </div>
-            </div>
-          ))
-        ) : (
-          <div className="flex flex-col items-center justify-center py-4 text-center">
-            <p className="text-xs sm:text-sm font-semibold text-slate-600">
-              Belum ada transaksi struk
-            </p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
-              Transaksi kasir yang selesai akan tercatat di sini
-            </p>
-          </div>
-        )}
+            ))
+          )}
+        </div>
       </div>
 
-      {/* Footer: Tombol Lihat Semua */}
-      <div className="pt-2 sm:pt-3 border-t border-purple-100/40 mt-1">
+      {/* Footer Link: Background Putih Responsif */}
+      <div className="flex items-center justify-end pt-2 sm:pt-2.5 shrink-0 border-t border-purple-100/40">
         <button
           type="button"
           onClick={onViewAll}
-          className="w-full flex items-center justify-between text-xs sm:text-sm font-semibold text-[#673ee8] hover:text-[#5227cc] transition-colors group cursor-pointer"
+          className="bg-white hover:bg-purple-50/80 border border-purple-200/90 hover:border-[#673ee8] text-xs font-bold text-[#673ee8] hover:text-[#5229c9] px-3.5 py-1.5 rounded-full shadow-xs flex items-center gap-1.5 cursor-pointer transition-all active:scale-95"
         >
           <span>Lihat Semua Struk</span>
-          <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+          <ChevronRight className="w-3.5 h-3.5 stroke-[2.5]" />
         </button>
       </div>
     </div>
   )
 }
+
+export default TransactionReceiptHistory

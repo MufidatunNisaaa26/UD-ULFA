@@ -375,7 +375,11 @@ export function ProductListView(props: ProductListViewProps = {}) {
                     }`}
                   >
                     <span className={formKategori ? 'text-slate-800 font-semibold' : 'text-slate-400'}>
-                      {formKategori || 'Pilih Kategori Produk'}
+                      {formKategori === 'Perlengkapan Jenazah'
+                        ? 'Peralatan Kematian'
+                        : formKategori === 'Perlengkapan Sekolah'
+                        ? 'Peralatan Sekolah'
+                        : formKategori || 'Pilih Kategori Produk'}
                     </span>
                     <ChevronDown
                       className={`w-4 h-4 text-slate-400 transition-transform duration-200 ${
@@ -387,17 +391,17 @@ export function ProductListView(props: ProductListViewProps = {}) {
                   {isFormCategoryOpen && (
                     <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-[18px] sm:rounded-[20px] shadow-[0_12px_36px_rgba(103,62,232,0.14)] border border-purple-100/90 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100">
                       {[
-                        'ATK',
-                        'Perlengkapan Sekolah',
-                        'Perlengkapan Jenazah',
+                        { id: 'Perlengkapan Jenazah', label: 'Peralatan Kematian' },
+                        { id: 'ATK', label: 'ATK' },
+                        { id: 'Perlengkapan Sekolah', label: 'Peralatan Sekolah' },
                       ].map((cat) => {
-                        const isSelected = formKategori === cat
+                        const isSelected = formKategori === cat.id
                         return (
                           <button
-                            key={cat}
+                            key={cat.id}
                             type="button"
                             onClick={() => {
-                              setFormKategori(cat)
+                              setFormKategori(cat.id)
                               setIsFormCategoryOpen(false)
                             }}
                             className={`w-full px-3.5 py-2.5 rounded-[12px] text-xs sm:text-[13px] font-semibold flex items-center justify-between cursor-pointer transition-colors text-left ${
@@ -406,7 +410,7 @@ export function ProductListView(props: ProductListViewProps = {}) {
                                 : 'text-slate-700 hover:bg-[#faf8fe] hover:text-[#673ee8]'
                             }`}
                           >
-                            <span>{cat}</span>
+                            <span>{cat.label}</span>
                             {isSelected && (
                               <Check className="w-4 h-4 text-[#673ee8]" />
                             )}

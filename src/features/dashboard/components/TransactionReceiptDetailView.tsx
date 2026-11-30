@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react'
+import { useState, useMemo } from 'react'
 import {
   Search,
   Download,
@@ -12,6 +12,7 @@ import {
 import { api } from '../../../services/api'
 import { useProductStore } from '../stores/useProductStore'
 import { useTransactionStore } from '../stores/useTransactionStore'
+import { useFinanceStore } from '../stores/useFinanceStore'
 
 export interface ReceiptItemLine {
   name: string
@@ -36,21 +37,20 @@ export interface TransactionReceipt {
 
 export function TransactionReceiptDetailView() {
   const { fetchProducts } = useProductStore()
-  const [transactions, setTransactions] = useState<TransactionReceipt[]>([])
+  const completedTransactions = useTransactionStore(
+    (state) => state.completedTransactions
+  )
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedReceiptId, setSelectedReceiptId] = useState('')
   const [mobileActiveTab, setMobileActiveTab] = useState<'list' | 'preview'>('list')
   const [isExporting, setIsExporting] = useState(false)
   const [isVoiding, setIsVoiding] = useState(false)
 
-  const fallbackLocal = () => {
-    const local = useTransactionStore.getState().completedTransactions
-    if (!local || local.length === 0) {
-      setTransactions([])
-      return
-    }
-    const mapped: TransactionReceipt[] = local.map((item, idx) => ({
-      backendId: 0,
+  const transactions: TransactionReceipt[] = useMemo(() => {
+    return completedTransactions.map((item, idx) => ({
+      backendId:
+        item.backendId ||
+        (parseInt(item.id.replace(/\D/g, ''), 10) || 0),
       no: idx + 1,
       id: item.transactionNumber || item.id,
       totalPcs: item.items
@@ -71,101 +71,26 @@ export function TransactionReceiptDetailView() {
       kembalian: item.change,
       diskon: item.discount || 0,
     }))
-    setTransactions(mapped)
-    if (mapped[0] && !selectedReceiptId) {
-      setSelectedReceiptId(mapped[0].id)
+  }, [completedTransactions])
+
+  // Derive receipt yang aktif secara deklaratif tanpa memicu cascading renders
+  const effectiveReceiptId = useMemo(() => {
+    if (
+      selectedReceiptId &&
+      transactions.some((t) => t.id === selectedReceiptId)
+    ) {
+      return selectedReceiptId
     }
-  }
-
-  const loadData = () => {
-    api.transaksi
-      .getLaporan()
-      .then((list) => {
-        if (!list || list.length === 0) {
-          fallbackLocal()
-          return
-        }
-        const mapped: TransactionReceipt[] = list.map((item, idx) => {
-          const d = new Date(item.tanggal)
-          const waktu = d.toLocaleTimeString('id-ID', {
-            hour: '2-digit',
-            minute: '2-digit',
-          })
-          const dateStr = `${d.toLocaleDateString('id-ID', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          })}, ${waktu} WIB`
-
-          const tunai = Number(item.uang_diterima) || Number(item.total_harga) || 0
-          const kembalian = Number(item.kembalian) || Math.max(0, tunai - Number(item.total_harga))
-
-          return {
-            backendId: item.id,
-            no: idx + 1,
-            id: item.no_transaksi,
-            totalPcs: 1,
-            totalAmount: Number(item.total_harga) || 0,
-            waktu,
-            dateStr,
-            items: [],
-            tunai,
-            kembalian,
-            diskon: 0,
-          }
-        })
-        setTransactions(mapped)
-        if (mapped[0] && !selectedReceiptId) {
-          setSelectedReceiptId(mapped[0].id)
-        }
-      })
-      .catch((err) => {
-        console.warn('Gagal memuat daftar laporan dari API server, fallback ke transaksi lokal:', err)
-        fallbackLocal()
-      })
-  }
-
-  useEffect(() => {
-    loadData()
-  }, [])
-
-  // Muat detail item saat struk dipilih
-  useEffect(() => {
-    const trx = transactions.find((t) => t.id === selectedReceiptId)
-    if (!trx || trx.items.length > 0) return
-
-    api.transaksi
-      .getDetailLaporan(trx.backendId)
-      .then((detail) => {
-        const detailItems = (detail.items || []).map((i) => ({
-          name: i.nama || `Produk #${i.produk_id}`,
-          qty: i.jumlah,
-          price: i.jumlah > 0 ? (i.subtotal || 0) / i.jumlah : 0,
-          total: i.subtotal || 0,
-        }))
-        const totalPcs = detailItems.reduce((acc, curr) => acc + curr.qty, 0)
-        setTransactions((prev) =>
-          prev.map((t) =>
-            t.id === trx.id
-              ? {
-                  ...t,
-                  items: detailItems,
-                  totalPcs: totalPcs || 1,
-                }
-              : t
-          )
-        )
-      })
-      .catch(() => {})
+    return transactions[0]?.id || ''
   }, [selectedReceiptId, transactions])
 
   // Temukan struk yang sedang dipilih
   const currentReceipt = useMemo(() => {
     return (
-      transactions.find((t) => t.id === selectedReceiptId) ||
+      transactions.find((t) => t.id === effectiveReceiptId) ||
       transactions[0]
     )
-  }, [transactions, selectedReceiptId])
+  }, [transactions, effectiveReceiptId])
 
   // Filter daftar struk
   const filteredTransactions = useMemo(() => {
@@ -205,7 +130,9 @@ export function TransactionReceiptDetailView() {
       if (currentReceipt.backendId) {
         await api.transaksi.void(currentReceipt.backendId).catch(() => {})
       }
-      useTransactionStore.getState().deleteTransaction(currentReceipt.id)
+      useTransactionStore
+        .getState()
+        .deleteTransaction(currentReceipt.id, currentReceipt.backendId)
 
       // Pulihkan stok produk secara lokal
       const productStore = useProductStore.getState()
@@ -224,9 +151,17 @@ export function TransactionReceiptDetailView() {
         })
       }
 
+      // Hapus catatan pemasukan di modul Keuangan secara terintegrasi
+      const financeStore = useFinanceStore.getState()
+      const matchingTx = financeStore.transactions.find((tx) =>
+        tx.keterangan.includes(currentReceipt.id)
+      )
+      if (matchingTx) {
+        financeStore.deleteExpense(matchingTx.id)
+      }
+
       alert(`Transaksi ${currentReceipt.id} berhasil dibatalkan dan stok produk telah dipulihkan.`)
       await fetchProducts()
-      loadData()
       setSelectedReceiptId('')
     } catch (err: any) {
       alert(err.message || 'Gagal membatalkan transaksi')

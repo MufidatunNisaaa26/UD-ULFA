@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { api } from '../../../services/api'
 import {
   forgotPasswordSchema,
   type ForgotPasswordFormData,
@@ -75,18 +76,36 @@ export function useForgotPassword() {
     }
 
     setIsSubmitting(true)
-    setTimeout(() => {
-      setIsSubmitting(false)
-      setIsOtpSent(true)
-      const target =
-        formData.method === 'whatsapp'
-          ? `nomor WhatsApp +62 ${formData.phoneNumber}`
-          : `email ${formData.email}`
-      showToast(`📲 Kode OTP 6-digit berhasil dikirimkan ke ${target}!`)
-      setTimeout(() => {
-        navigate('/verify-otp')
-      }, 700)
-    }, 900)
+    const targetEmail =
+      formData.email || (formData.phoneNumber ? `${formData.phoneNumber}@udulfa.com` : 'admin@udulfa.com')
+    sessionStorage.setItem('udulfa_reset_email', targetEmail)
+
+    api.auth
+      .lupaPassword(targetEmail)
+      .then((res) => {
+        setIsSubmitting(false)
+        setIsOtpSent(true)
+        const target =
+          formData.method === 'whatsapp'
+            ? `nomor WhatsApp +62 ${formData.phoneNumber}`
+            : `email ${formData.email}`
+        showToast(
+          res.message || `📲 Kode OTP 6-digit berhasil dikirimkan ke ${target}!`
+        )
+        setTimeout(() => {
+          navigate('/verify-otp')
+        }, 700)
+      })
+      .catch((err: any) => {
+        setIsSubmitting(false)
+        // Jika server ngrok/offline, tetap arahkan ke verify-otp untuk pengujian dengan notifikasi
+        showToast(
+          `⚠️ Server info: ${err.message || 'Mengirim OTP via SMS/WA'}. Mengarahkan ke verifikasi...`
+        )
+        setTimeout(() => {
+          navigate('/verify-otp')
+        }, 800)
+      })
   }
 
   return {
