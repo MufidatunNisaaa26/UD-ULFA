@@ -20,6 +20,7 @@ export function useProductList({
     isLoading,
     error,
     fetchProducts,
+    fetchProductById,
     addProduct,
     updateProduct,
     deleteProduct,
@@ -134,7 +135,7 @@ export function useProductList({
     setEffectiveMode('create')
   }
 
-  // Buka Mode Edit Produk
+  // Buka Mode Edit Produk (sekaligus sinkronisasi detail terbaru via GET /api/produk/:id)
   const handleOpenEdit = (item: ProductItem) => {
     setEditingProduct(item)
     setFormNama(item.namaProduk)
@@ -143,9 +144,21 @@ export function useProductList({
     setFormHarga(item.harga)
     setFormStok(item.stokText || `${item.stokJumlah} ${item.stokSatuan}`)
     setSelectedImagePreview(item.customImageUrl || null)
-    setPreviewType(item.imageType)
+    setPreviewType(undefined)
     setFormErrors({})
     setEffectiveMode('edit')
+
+    fetchProductById(item.id).then((fresh) => {
+      if (fresh) {
+        setEditingProduct(fresh)
+        setFormNama(fresh.namaProduk)
+        setFormKategori(fresh.kategori)
+        setFormHargaBeli(fresh.hargaBeli !== undefined ? fresh.hargaBeli : '')
+        setFormHarga(fresh.harga)
+        setFormStok(fresh.stokText || `${fresh.stokJumlah} ${fresh.stokSatuan}`)
+        setSelectedImagePreview(fresh.customImageUrl || null)
+      }
+    })
   }
 
   // Filtered Products
@@ -205,7 +218,7 @@ export function useProductList({
           stokSatuan: parsedUnit,
           stokText: validatedData.stok,
           customImageUrl: selectedImagePreview || undefined,
-          imageType: previewType || editingProduct.imageType,
+          imageType: undefined,
         },
         selectedFile
       )
@@ -219,7 +232,7 @@ export function useProductList({
           stokJumlah: parsedNum,
           stokSatuan: parsedUnit,
           stokText: validatedData.stok,
-          imageType: previewType || 'buku-sidu',
+          imageType: undefined,
           customImageUrl: selectedImagePreview || undefined,
         },
         selectedFile

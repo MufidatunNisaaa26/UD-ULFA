@@ -22,239 +22,43 @@ export type { ProductItem }
 
 // Render Product Thumbnail Kecil (di Tabel)
 function ProductThumbnail({
-  type,
   customImageUrl,
 }: {
   type?: ProductItem['imageType']
   customImageUrl?: string
 }) {
-  if (customImageUrl) {
+  const [imgError, setImgError] = useState(false)
+
+  if (customImageUrl && !imgError) {
     return (
       <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] bg-slate-100 border border-purple-200/50 flex items-center justify-center shadow-2xs shrink-0 overflow-hidden">
         <img
           src={customImageUrl}
           alt="Thumbnail Produk"
+          onError={() => setImgError(true)}
           className="w-full h-full object-cover"
         />
       </div>
     )
   }
 
-  const baseStyle =
-    'w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs border'
-
-  switch (type) {
-    case 'buku-sidu':
-      return (
-        <div className={`${baseStyle} bg-[#f5efe6] border-[#e6dac7] text-[#4a3b32]`}>
-          <div className="flex flex-col items-center leading-none">
-            <span className="text-[10px]">📓</span>
-            <span className="text-[7px] font-black tracking-tighter">SiDU</span>
-          </div>
-        </div>
-      )
-    case 'kain-kafan':
-      return (
-        <div className={`${baseStyle} bg-[#eef7f9] border-[#d4ebf0] text-[#1e5b66]`}>
-          <span className="text-sm">🧵</span>
-        </div>
-      )
-    case 'seragam-pramuka':
-      return (
-        <div className={`${baseStyle} bg-[#fef5e7] border-[#f8e4c3] text-[#784612]`}>
-          <span className="text-sm">👔</span>
-        </div>
-      )
-    case 'pensil-faber':
-      return (
-        <div className={`${baseStyle} bg-[#eafaf1] border-[#cbf2db] text-[#196f3d]`}>
-          <div className="flex flex-col items-center leading-none">
-            <span className="text-xs">✏️</span>
-            <span className="text-[7px] font-black">2B</span>
-          </div>
-        </div>
-      )
-    case 'spidol-snowman':
-      return (
-        <div className={`${baseStyle} bg-[#e8f4fc] border-[#c8e4f7] text-[#1b4f72]`}>
-          <span className="text-sm">🖊️</span>
-        </div>
-      )
-    case 'minyak-wangi':
-      return (
-        <div className={`${baseStyle} bg-[#fef0f2] border-[#fcd5dc] text-[#900c3f]`}>
-          <span className="text-sm">🧴</span>
-        </div>
-      )
-    case 'tas-ransel':
-      return (
-        <div className={`${baseStyle} bg-[#fcedee] border-[#f9cbd0] text-[#78281f]`}>
-          <span className="text-sm">🎒</span>
-        </div>
-      )
-    case 'kapas-medis':
-      return (
-        <div className={`${baseStyle} bg-[#f4f6f7] border-[#d5dbdb] text-[#424949]`}>
-          <span className="text-sm">🧻</span>
-        </div>
-      )
-    case 'penghapus-joyko':
-      return (
-        <div className={`${baseStyle} bg-[#fbfcfc] border-[#eaeded] text-[#2c3e50]`}>
-          <span className="text-xs font-bold">Joyko</span>
-        </div>
-      )
-    case 'seragam-merah-putih':
-      return (
-        <div className={`${baseStyle} bg-[#fdedec] border-[#fadbd8] text-[#922b21]`}>
-          <span className="text-sm">👕</span>
-        </div>
-      )
-    case 'tikar-pandan':
-      return (
-        <div className={`${baseStyle} bg-[#f9ebea] border-[#f2d7d5] text-[#641e16]`}>
-          <span className="text-sm">🎋</span>
-        </div>
-      )
-    case 'pulpen-standard':
-      return (
-        <div className={`${baseStyle} bg-[#ebf5fb] border-[#d6eaf8] text-[#1f618d]`}>
-          <span className="text-sm">✒️</span>
-        </div>
-      )
-    default:
-      return (
-        <div className={`${baseStyle} bg-purple-50 border-purple-100 text-[#673ee8]`}>
-          <Package className="w-4 h-4" />
-        </div>
-      )
-  }
+  return (
+    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs border bg-purple-50 border-purple-100 text-[#673ee8]">
+      <Package className="w-4 h-4" />
+    </div>
+  )
 }
 
 // Render Thumbnail Ukuran Besar untuk Form Tambah / Edit Produk
-function ProductThumbnailLarge({ type }: { type?: ProductItem['imageType'] }) {
-  const baseStyle =
-    'w-full h-full flex flex-col items-center justify-center select-none'
-
-  switch (type) {
-    case 'buku-sidu':
-      return (
-        <div className={`${baseStyle} bg-[#f5efe6] text-[#4a3b32]`}>
-          <span className="text-6xl sm:text-7xl mb-2">📓</span>
-          <span className="text-xs sm:text-sm font-black tracking-widest uppercase text-[#735e52]">
-            SiDU Book
-          </span>
-        </div>
-      )
-    case 'kain-kafan':
-      return (
-        <div className={`${baseStyle} bg-[#eef7f9] text-[#1e5b66]`}>
-          <span className="text-6xl sm:text-7xl mb-2">🧵</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#2d7d8c]">
-            Kain Mori
-          </span>
-        </div>
-      )
-    case 'seragam-pramuka':
-      return (
-        <div className={`${baseStyle} bg-[#fef5e7] text-[#784612]`}>
-          <span className="text-6xl sm:text-7xl mb-2">👔</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#9a5b18]">
-            Seragam Pramuka
-          </span>
-        </div>
-      )
-    case 'pensil-faber':
-      return (
-        <div className={`${baseStyle} bg-[#eafaf1] text-[#196f3d]`}>
-          <span className="text-6xl sm:text-7xl mb-2">✏️</span>
-          <span className="text-xs sm:text-sm font-black tracking-wider text-[#1e8449]">
-            Faber Castell 2B
-          </span>
-        </div>
-      )
-    case 'spidol-snowman':
-      return (
-        <div className={`${baseStyle} bg-[#e8f4fc] text-[#1b4f72]`}>
-          <span className="text-6xl sm:text-7xl mb-2">🖊️</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#2471a3]">
-            Snowman Marker
-          </span>
-        </div>
-      )
-    case 'minyak-wangi':
-      return (
-        <div className={`${baseStyle} bg-[#fef0f2] text-[#900c3f]`}>
-          <span className="text-6xl sm:text-7xl mb-2">🧴</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#b0134e]">
-            Kasturi Oil
-          </span>
-        </div>
-      )
-    case 'tas-ransel':
-      return (
-        <div className={`${baseStyle} bg-[#fcedee] text-[#78281f]`}>
-          <span className="text-6xl sm:text-7xl mb-2">🎒</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#943126]">
-            Backpack
-          </span>
-        </div>
-      )
-    case 'kapas-medis':
-      return (
-        <div className={`${baseStyle} bg-[#f4f6f7] text-[#424949]`}>
-          <span className="text-6xl sm:text-7xl mb-2">🧻</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#566573]">
-            Kapas Gulung
-          </span>
-        </div>
-      )
-    case 'penghapus-joyko':
-      return (
-        <div className={`${baseStyle} bg-[#fbfcfc] text-[#2c3e50]`}>
-          <span className="text-6xl sm:text-7xl mb-2">🧼</span>
-          <span className="text-xs sm:text-sm font-black tracking-widest text-[#34495e]">
-            JOYKO
-          </span>
-        </div>
-      )
-    case 'seragam-merah-putih':
-      return (
-        <div className={`${baseStyle} bg-[#fdedec] text-[#922b21]`}>
-          <span className="text-6xl sm:text-7xl mb-2">👕</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#b03a2e]">
-            Merah Putih
-          </span>
-        </div>
-      )
-    case 'tikar-pandan':
-      return (
-        <div className={`${baseStyle} bg-[#f9ebea] text-[#641e16]`}>
-          <span className="text-6xl sm:text-7xl mb-2">🎋</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#7b241c]">
-            Tikar Pandan
-          </span>
-        </div>
-      )
-    case 'pulpen-standard':
-      return (
-        <div className={`${baseStyle} bg-[#ebf5fb] text-[#1f618d]`}>
-          <span className="text-6xl sm:text-7xl mb-2">✒️</span>
-          <span className="text-xs sm:text-sm font-bold tracking-wider text-[#2980b9]">
-            Standard AE7
-          </span>
-        </div>
-      )
-    default:
-      return (
-        <div className={`${baseStyle} bg-purple-50 text-[#673ee8]`}>
-          <Package className="w-16 h-16 sm:w-20 sm:h-20 mb-2 stroke-[1.5]" />
-          <span className="text-xs sm:text-sm font-semibold tracking-wider text-purple-600">
-            Foto Produk
-          </span>
-        </div>
-      )
-  }
+function ProductThumbnailLarge() {
+  return (
+    <div className="w-full h-full flex flex-col items-center justify-center select-none bg-purple-50 text-[#673ee8]">
+      <Package className="w-16 h-16 sm:w-20 sm:h-20 mb-2 stroke-[1.5]" />
+      <span className="text-xs sm:text-sm font-semibold tracking-wider text-purple-600">
+        Foto Produk
+      </span>
+    </div>
+  )
 }
 
 export function ProductListView(props: ProductListViewProps = {}) {
@@ -280,7 +84,6 @@ export function ProductListView(props: ProductListViewProps = {}) {
     formErrors,
     fileInputRef,
     selectedImagePreview,
-    previewType,
     isDragging,
     productToDelete,
     handleStartCreate,
@@ -327,7 +130,7 @@ export function ProductListView(props: ProductListViewProps = {}) {
 
   // JIKA DALAM MODE TAMBAH ATAU EDIT PRODUK -> TAMPILKAN HALAMAN FORM FULL SCREEN
   if (effectiveMode === 'create' || effectiveMode === 'edit') {
-    const hasPhoto = Boolean(selectedImagePreview || previewType)
+    const hasPhoto = Boolean(selectedImagePreview)
 
     return (
       <div className="w-full flex-1 h-full min-h-0 bg-white rounded-[20px] p-4 sm:p-6 lg:p-7 shadow-[0_4px_24px_rgba(103,62,232,0.04)] border border-purple-100/50 select-none flex flex-col justify-between overflow-y-auto">
@@ -544,7 +347,7 @@ export function ProductListView(props: ProductListViewProps = {}) {
                         className="w-full h-full object-contain transition-transform duration-200 group-hover:scale-105"
                       />
                     ) : (
-                      <ProductThumbnailLarge type={previewType} />
+                      <ProductThumbnailLarge />
                     )}
                     <div className="absolute top-2 right-2 bg-emerald-500 text-white rounded-full p-1 shadow-xs">
                       <Check className="w-3.5 h-3.5" />

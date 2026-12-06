@@ -206,7 +206,8 @@ export function useTransactionPos() {
     const prod = products.find(
       (p) => p.id === product.id || p.namaProduk === product.name
     )
-    const existing = cartItems.find((item) => item.productId === product.id)
+    const latestCart = useTransactionStore.getState().cartItems
+    const existing = latestCart.find((item) => item.productId === product.id)
     const currentQty = existing ? existing.quantity : 0
     const availableStock = prod ? prod.stokJumlah : 9999
 
@@ -229,7 +230,8 @@ export function useTransactionPos() {
   }
 
   const handleUpdateQuantityWithStock = (id: string, delta: number) => {
-    const item = cartItems.find((i) => i.id === id)
+    const latestCart = useTransactionStore.getState().cartItems
+    const item = latestCart.find((i) => i.id === id)
     if (!item) return
 
     if (delta > 0) {

@@ -2,10 +2,10 @@ export interface UserAccount {
   username: string
   password?: string
   displayName: string
-  role: 'Owner' | 'Kasir'
+  role: 'Owner' | 'Kasir' | 'admin'
   email?: string
+  whatsapp?: string
 }
 
-// Data dummy telah dihapus. Semua akun diverifikasi langsung melalui Backend API (/api/auth).
+// Data dummy login telah dihapus. Semua login diverifikasi langsung melalui Backend API (/api/auth/login).
 export const registeredAccounts: UserAccount[] = []
-

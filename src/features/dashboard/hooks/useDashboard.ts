@@ -5,6 +5,8 @@ import type { UserAccount } from '../../auth/data/registeredAccounts'
 import { useProductStore } from '../stores/useProductStore'
 import { useFinanceStore } from '../stores/useFinanceStore'
 import { useTransactionStore } from '../stores/useTransactionStore'
+import { useSettingsStore } from '../stores/useSettingsStore'
+import { useDashboardStore } from '../stores/useDashboardStore'
 
 export type DashboardSubView =
   | 'overview'
@@ -29,25 +31,37 @@ export function useDashboard() {
 
   useEffect(() => {
     useProductStore.getState().fetchProducts()
+    useProductStore.getState().fetchCategories()
     useFinanceStore.getState().fetchTransactions()
     useTransactionStore.getState().fetchTransactions()
+    useDashboardStore.getState().fetchDashboardData(7)
 
     // Verifikasi token & user aktif jika ada token
     const token = localStorage.getItem('udulfa_token')
     if (token) {
-      api.auth.getMe().then((res) => {
-        if (res && res.user) {
-          const acc: UserAccount = {
-            username: res.user.username,
-            displayName: res.user.nama || res.user.username,
-            role: (res.user.role as any) || 'Owner',
-            email: res.user.email,
+      api.auth
+        .getMe()
+        .then((res) => {
+          const userData = 'user' in res ? res.user : res
+          if (userData && userData.username) {
+            const acc: UserAccount = {
+              username: userData.username,
+              displayName: userData.nama || userData.username,
+              role: (userData.role as UserAccount['role']) || 'Owner',
+              email: userData.email,
+            }
+            localStorage.setItem('udulfa_active_user', JSON.stringify(acc))
+            useSettingsStore.getState().setAccountInfo({
+              username: acc.username,
+              email: userData.email || 'Belum didaftarkan',
+              whatsapp: 'Belum didaftarkan',
+              statusAkun: acc.role,
+            })
           }
-          localStorage.setItem('udulfa_active_user', JSON.stringify(acc))
-        }
-      }).catch(() => {
-        // Token expired / offline
-      })
+        })
+        .catch(() => {
+          // Token expired / offline
+        })
     }
   }, [])
 

@@ -1,27 +1,35 @@
 import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { api } from '../../../services/api'
 import { otpSchema } from '../schemas/otpSchema'
 
 export function useOtpVerification() {
   const navigate = useNavigate()
-  // Awal form dibuat kosong (tanpa 4 angka awal)
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', ''])
   const [activeIndex, setActiveIndex] = useState<number>(0)
   const [error, setError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
 
-  // Kode OTP yang sedang aktif
-  const [currentOtp, setCurrentOtp] = useState<string>('482910')
-  // Waktu tampil notifikasi popup kode OTP (60 detik)
-  const [otpDisplaySeconds, setOtpDisplaySeconds] = useState<number>(60)
-  const [isOtpCopied, setIsOtpCopied] = useState<boolean>(false)
-  const [isPopupDismissed, setIsPopupDismissed] = useState<boolean>(false)
+  const [resetMethod] = useState<'whatsapp' | 'email'>(() => {
+    const saved = sessionStorage.getItem('udulfa_reset_method')
+    return saved === 'email' ? 'email' : 'whatsapp'
+  })
 
-  // Timer kedaluwarsa sesi (162 detik = 02:42)
-  const [expireSeconds, setExpireSeconds] = useState(162)
-  // Timer kirim ulang (42 detik)
-  const [resendSeconds, setResendSeconds] = useState(42)
+  const [resetTarget] = useState<string>(() => {
+    const saved = sessionStorage.getItem('udulfa_reset_target')
+    return saved || 'kontak terdaftar Anda'
+  })
+
+  // Jika server backend mengembalikan OTP di response (mode pengujian RESET_TOKEN_DI_RESPONSE=true)
+  const [serverOtp, setServerOtp] = useState<string | null>(() =>
+    sessionStorage.getItem('udulfa_server_otp')
+  )
+
+  // Timer kedaluwarsa sesi OTP (10 menit sesuai spesifikasi backend)
+  const [expireSeconds, setExpireSeconds] = useState(600)
+  // Timer kirim ulang (60 detik sesuai rate limit backend)
+  const [resendSeconds, setResendSeconds] = useState(60)
 
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
@@ -32,18 +40,15 @@ export function useOtpVerification() {
     }, 4000)
   }
 
-  // Countdown timer effect
   useEffect(() => {
     const timer = setInterval(() => {
       setExpireSeconds((prev) => (prev > 0 ? prev - 1 : 0))
       setResendSeconds((prev) => (prev > 0 ? prev - 1 : 0))
-      setOtpDisplaySeconds((prev) => (prev > 0 ? prev - 1 : 0))
     }, 1000)
 
     return () => clearInterval(timer)
   }, [])
 
-  // Auto focus input on mount or active change
   useEffect(() => {
     if (inputRefs.current[activeIndex]) {
       inputRefs.current[activeIndex]?.focus()
@@ -60,7 +65,6 @@ export function useOtpVerification() {
     setError(null)
     const cleaned = value.replace(/\D/g, '')
 
-    // Handle single digit input
     if (cleaned.length <= 1) {
       const newDigits = [...otpDigits]
       newDigits[index] = cleaned
@@ -72,7 +76,6 @@ export function useOtpVerification() {
       return
     }
 
-    // Handle paste multiple digits
     const pasted = cleaned.slice(0, 6).split('')
     const newDigits = [...otpDigits]
     pasted.forEach((char, i) => {
@@ -104,44 +107,39 @@ export function useOtpVerification() {
     }
   }
 
-  const handleAutoFillOtp = () => {
-    const digits = currentOtp.split('')
-    setOtpDigits(digits)
-    setActiveIndex(5)
-    setError(null)
-    showToast(`✅ Kode OTP ${currentOtp} berhasil ditempelkan!`)
-  }
-
-  const handleCopyOtp = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(currentOtp)
-    }
-    setIsOtpCopied(true)
-    showToast(`📋 Kode OTP ${currentOtp} disalin ke clipboard!`)
-    setTimeout(() => setIsOtpCopied(false), 2000)
-  }
-
-  const handleDismissPopup = () => {
-    setIsPopupDismissed(true)
-  }
-
-  const handleResendOtp = () => {
+  const handleResendOtp = async () => {
     if (resendSeconds > 0) {
       return
     }
-    const newOtp = Math.floor(100000 + Math.random() * 900000).toString()
-    setCurrentOtp(newOtp)
-    setOtpDisplaySeconds(60)
-    setIsPopupDismissed(false)
+    const akun = sessionStorage.getItem('udulfa_reset_akun') || ''
+    if (!akun) {
+      showToast('⚠️ Silakan masukkan kembali email atau nomor pada halaman Lupa Kata Sandi.')
+      return
+    }
+
     setResendSeconds(60)
-    setExpireSeconds(180)
+    setExpireSeconds(600)
     setOtpDigits(['', '', '', '', '', ''])
     setActiveIndex(0)
-    showToast(`📲 Kode OTP baru (${newOtp}) telah dikirimkan ke WhatsApp!`)
+    setError(null)
+
+    try {
+      const res = await api.auth.lupaPassword(akun)
+      if (res.otp) {
+        setServerOtp(res.otp)
+        sessionStorage.setItem('udulfa_server_otp', res.otp)
+      }
+      showToast(
+        res.message ||
+          `📲 Permintaan kirim ulang OTP telah dikirim ke ${resetTarget}.`
+      )
+    } catch (err: any) {
+      showToast(err.message || 'Gagal mengirim ulang kode OTP.')
+    }
   }
 
   const handleAlternateVoiceSms = () => {
-    showToast('📞 Mengirimkan kode verifikasi via Panggilan Suara Otomatis...')
+    showToast(`📞 Mengirimkan kode verifikasi ke ${resetTarget}...`)
   }
 
   const handleBackToLogin = () => {
@@ -164,8 +162,9 @@ export function useOtpVerification() {
       return
     }
 
-    if (fullOtp !== currentOtp) {
-      setError(`Kode OTP salah. Masukkan kode verifikasi yang benar: ${currentOtp}`)
+    // Jika backend menyertakan OTP mode uji, cocokkan langsung
+    if (serverOtp && fullOtp !== serverOtp) {
+      setError('Kode OTP tidak cocok dengan kode dari server.')
       showToast('❌ Kode OTP tidak cocok!')
       return
     }
@@ -174,11 +173,11 @@ export function useOtpVerification() {
     sessionStorage.setItem('udulfa_reset_otp', fullOtp)
     setTimeout(() => {
       setIsSubmitting(false)
-      showToast('✅ Kode OTP Berhasil Diverifikasi! Membuka sesi buat kata sandi baru...')
+      showToast('✅ Kode OTP disimpan! Lanjutkan membuat kata sandi baru...')
       setTimeout(() => {
         navigate('/reset-password')
-      }, 700)
-    }, 800)
+      }, 500)
+    }, 400)
   }
 
   return {
@@ -187,10 +186,8 @@ export function useOtpVerification() {
     error,
     isSubmitting,
     toastMessage,
-    currentOtp,
-    otpDisplaySeconds,
-    isOtpCopied,
-    isPopupDismissed,
+    resetMethod,
+    resetTarget,
     expireSeconds,
     resendSeconds,
     inputRefs,
@@ -198,9 +195,6 @@ export function useOtpVerification() {
     setActiveIndex,
     handleDigitChange,
     handleKeyDown,
-    handleAutoFillOtp,
-    handleCopyOtp,
-    handleDismissPopup,
     handleResendOtp,
     handleAlternateVoiceSms,
     handleBackToLogin,

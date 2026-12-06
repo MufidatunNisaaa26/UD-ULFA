@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import {
   Search,
   Download,
@@ -40,6 +40,10 @@ export function TransactionReceiptDetailView() {
   const completedTransactions = useTransactionStore(
     (state) => state.completedTransactions
   )
+  const fetchTransactionDetail = useTransactionStore(
+    (state) => state.fetchTransactionDetail
+  )
+  const fetchedDetailIdsRef = useRef<Set<number>>(new Set())
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedReceiptId, setSelectedReceiptId] = useState('')
   const [mobileActiveTab, setMobileActiveTab] = useState<'list' | 'preview'>('list')
@@ -48,9 +52,7 @@ export function TransactionReceiptDetailView() {
 
   const transactions: TransactionReceipt[] = useMemo(() => {
     return completedTransactions.map((item, idx) => ({
-      backendId:
-        item.backendId ||
-        (parseInt(item.id.replace(/\D/g, ''), 10) || 0),
+      backendId: item.backendId || 0,
       no: idx + 1,
       id: item.transactionNumber || item.id,
       totalPcs: item.items
@@ -92,6 +94,19 @@ export function TransactionReceiptDetailView() {
     )
   }, [transactions, effectiveReceiptId])
 
+  // Muat rincian item struk langsung dari GET /api/laporan/:id jika belum terisi
+  useEffect(() => {
+    if (
+      currentReceipt &&
+      currentReceipt.backendId > 0 &&
+      currentReceipt.items.length === 0 &&
+      !fetchedDetailIdsRef.current.has(currentReceipt.backendId)
+    ) {
+      fetchedDetailIdsRef.current.add(currentReceipt.backendId)
+      fetchTransactionDetail(currentReceipt.backendId)
+    }
+  }, [currentReceipt, fetchTransactionDetail])
+
   // Filter daftar struk
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.toLowerCase().trim()
@@ -127,41 +142,37 @@ export function TransactionReceiptDetailView() {
 
     try {
       setIsVoiding(true)
-      if (currentReceipt.backendId) {
-        await api.transaksi.void(currentReceipt.backendId).catch(() => {})
-      }
-      useTransactionStore
+      const voidedOnServer = await useTransactionStore
         .getState()
         .deleteTransaction(currentReceipt.id, currentReceipt.backendId)
 
-      // Pulihkan stok produk secara lokal
-      const productStore = useProductStore.getState()
-      if (productStore && currentReceipt.items) {
-        currentReceipt.items.forEach((item) => {
-          const prod = productStore.products.find(
-            (p) => p.namaProduk === item.name
-          )
-          if (prod) {
-            const nextQty = prod.stokJumlah + item.qty
-            productStore.updateProduct(prod.id, {
-              stokJumlah: nextQty,
-              stokText: `${nextQty} ${prod.stokSatuan || 'Pcs'}`,
-            })
-          }
-        })
+      if (!voidedOnServer) {
+        // Fallback offline: pulihkan stok lokal saja bila server tidak terjangkau
+        const productStore = useProductStore.getState()
+        if (productStore && currentReceipt.items) {
+          currentReceipt.items.forEach((item) => {
+            const prod = productStore.products.find(
+              (p) => p.namaProduk === item.name
+            )
+            if (prod) {
+              const nextQty = prod.stokJumlah + item.qty
+              productStore.updateProduct(prod.id, {
+                stokJumlah: nextQty,
+                stokText: `${nextQty} ${prod.stokSatuan || 'Pcs'}`,
+              })
+            }
+          })
+        }
       }
 
-      // Hapus catatan pemasukan di modul Keuangan secara terintegrasi
-      const financeStore = useFinanceStore.getState()
-      const matchingTx = financeStore.transactions.find((tx) =>
-        tx.keterangan.includes(currentReceipt.id)
-      )
-      if (matchingTx) {
-        financeStore.deleteExpense(matchingTx.id)
-      }
+      // Sinkronkan ulang produk, struk transaksi, dan laporan keuangan dari server
+      await Promise.all([
+        fetchProducts(),
+        useTransactionStore.getState().fetchTransactions(),
+        useFinanceStore.getState().fetchTransactions(),
+      ])
 
       alert(`Transaksi ${currentReceipt.id} berhasil dibatalkan dan stok produk telah dipulihkan.`)
-      await fetchProducts()
       setSelectedReceiptId('')
     } catch (err: any) {
       alert(err.message || 'Gagal membatalkan transaksi')

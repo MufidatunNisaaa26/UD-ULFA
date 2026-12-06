@@ -23,14 +23,26 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 const POP_DISTANCE = 7
 
 export function ProductDonutChart({ onViewAll }: ProductDonutChartProps) {
-  const { products } = useProductStore()
+  const { products, categories: apiCategories } = useProductStore()
   const [activeCategory, setActiveCategory] = useState<CategoryItem | null>(null)
 
   const { categories, totalProducts, segments } = useMemo(() => {
-    const total = products.length
-    const atkCount = products.filter((p) => p.kategori === 'ATK').length
-    const sekolahCount = products.filter((p) => p.kategori === 'Perlengkapan Sekolah').length
-    const jenazahCount = products.filter((p) => p.kategori === 'Perlengkapan Jenazah').length
+    const useApiFallback = products.length === 0 && apiCategories.length > 0
+    const getApiCount = (name: string) =>
+      apiCategories.find((c) => c.nama === name)?.jumlah_produk || 0
+
+    const atkCount = useApiFallback
+      ? getApiCount('ATK')
+      : products.filter((p) => p.kategori === 'ATK').length
+    const sekolahCount = useApiFallback
+      ? getApiCount('Perlengkapan Sekolah')
+      : products.filter((p) => p.kategori === 'Perlengkapan Sekolah').length
+    const jenazahCount = useApiFallback
+      ? getApiCount('Perlengkapan Jenazah')
+      : products.filter((p) => p.kategori === 'Perlengkapan Jenazah').length
+    const total = useApiFallback
+      ? atkCount + sekolahCount + jenazahCount
+      : products.length
 
     const cats: CategoryItem[] = [
       {
@@ -85,7 +97,7 @@ export function ProductDonutChart({ onViewAll }: ProductDonutChartProps) {
       totalProducts: total,
       segments: segs,
     }
-  }, [products])
+  }, [products, apiCategories])
 
   const handleToggleCategory = (cat: CategoryItem) => {
     setActiveCategory((prev) => (prev?.name === cat.name ? null : cat))

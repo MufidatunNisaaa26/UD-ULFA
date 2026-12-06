@@ -1,8 +1,9 @@
 import { useState, useMemo, useRef, useEffect } from 'react'
-import { Search, ChevronDown, Check, Package } from 'lucide-react'
+import { Search, ChevronDown, Check, Package, Plus, Minus } from 'lucide-react'
 import { useProductStore } from '../stores/useProductStore'
 
 export interface StockItem {
+  id: string
   no: number
   sku: string
   namaProduk: string
@@ -20,7 +21,14 @@ const CATEGORY_OPTIONS = [
 ] as const
 
 export function StockHealthDetailView() {
-  const { products, fetchProducts } = useProductStore()
+  const { products, fetchProducts, adjustStock } = useProductStore()
+  const [updatingId, setUpdatingId] = useState<string | null>(null)
+
+  const handleAdjustStock = async (id: string, aksi: 'tambah' | 'kurang') => {
+    setUpdatingId(id)
+    await adjustStock(id, aksi, 1)
+    setUpdatingId(null)
+  }
 
   useEffect(() => {
     fetchProducts()
@@ -52,6 +60,7 @@ export function StockHealthDetailView() {
       ) as 'Peralatan Kematian' | 'ATK' | 'Peralatan Sekolah'
 
       return {
+        id: p.id,
         no: idx + 1,
         sku: p.sku,
         namaProduk: p.namaProduk,
@@ -336,9 +345,29 @@ export function StockHealthDetailView() {
                       </span>
                     </td>
 
-                    {/* SISA STOK (Digeser ke kiri & text-left) */}
+                    {/* SISA STOK + Kontrol Restock Cepat via PUT /api/produk/:id/stok */}
                     <td className="py-3.5 px-4 w-[18%] text-left font-bold text-slate-800 text-xs sm:text-[13px] whitespace-nowrap">
-                      {item.sisaStok}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={updatingId === item.id || item.sisaStokQty <= 0}
+                          onClick={() => handleAdjustStock(item.id, 'kurang')}
+                          title="Kurangi 1 Stok"
+                          className="w-6 h-6 rounded-[8px] border border-purple-200/80 bg-[#faf8fe] hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 text-slate-600 flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="min-w-[46px] text-center">{item.sisaStok}</span>
+                        <button
+                          type="button"
+                          disabled={updatingId === item.id}
+                          onClick={() => handleAdjustStock(item.id, 'tambah')}
+                          title="Tambah 1 Stok"
+                          className="w-6 h-6 rounded-[8px] border border-purple-200/80 bg-[#faf8fe] hover:bg-emerald-50 hover:border-emerald-200 hover:text-emerald-600 text-slate-600 flex items-center justify-center transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
                     </td>
 
                     {/* STATUS BADGE (Digeser ke kiri & text-left) */}

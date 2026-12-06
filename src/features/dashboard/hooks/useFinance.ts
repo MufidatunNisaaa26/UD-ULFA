@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
-import { useFinanceStore } from '../stores/useFinanceStore'
+import { useFinanceStore, type FinancialTransaction } from '../stores/useFinanceStore'
 import { expenseSchema } from '../schemas/expenseSchema'
 
 function getInitialDateString() {
@@ -11,7 +11,14 @@ function getInitialDateString() {
 }
 
 export function useFinance() {
-  const { transactions, addExpense, deleteExpense, fetchTransactions } = useFinanceStore()
+  const {
+    transactions,
+    rekap,
+    addExpense,
+    updateExpense,
+    deleteExpense,
+    fetchTransactions,
+  } = useFinanceStore()
 
   useEffect(() => {
     fetchTransactions()
@@ -20,7 +27,11 @@ export function useFinance() {
   // Search Filter
   const [searchQuery, setSearchQuery] = useState('')
 
-  // Form State Input Pengeluaran
+  // Form State Input / Edit Pengeluaran
+  const [editingExpense, setEditingExpense] = useState<{
+    id: string
+    backendId?: number
+  } | null>(null)
   const [namaKegiatan, setNamaKegiatan] = useState('')
   const [tanggal, setTanggal] = useState(getInitialDateString)
   const [nominalInput, setNominalInput] = useState('')
@@ -80,18 +91,20 @@ export function useFinance() {
     })
   }, [transactions, searchQuery])
 
-  // Ringkasan Hari Ini
+  // Ringkasan Keuangan (prioritas dari API GET /api/keuangan/rekap, fallback hitung lokal)
   const totalPemasukan = useMemo(() => {
+    if (rekap) return Number(rekap.pemasukan) || 0
     return transactions
       .filter((tx) => tx.kategori === 'Pemasukan')
       .reduce((acc, tx) => acc + tx.nominal, 0)
-  }, [transactions])
+  }, [rekap, transactions])
 
   const totalPengeluaran = useMemo(() => {
+    if (rekap) return Number(rekap.pengeluaran) || 0
     return transactions
       .filter((tx) => tx.kategori === 'Pengeluaran')
       .reduce((acc, tx) => acc + tx.nominal, 0)
-  }, [transactions])
+  }, [rekap, transactions])
 
   // Handle Input Nominal dengan Pemisah Ribuan
   const handleNominalChange = (value: string) => {
@@ -105,6 +118,25 @@ export function useFinance() {
     if (formErrors.nominal) {
       setFormErrors((prev) => ({ ...prev, nominal: '' }))
     }
+  }
+
+  // Mulai Edit Pengeluaran
+  const handleStartEditExpense = (tx: FinancialTransaction) => {
+    setEditingExpense({ id: tx.id, backendId: tx.backendId })
+    setNamaKegiatan(tx.keterangan)
+    const datePart = tx.tanggalWaktu.split(',')[0]?.trim()
+    setTanggal(datePart && /^\d{1,2}\/\d{1,2}\/\d{4}$/.test(datePart) ? datePart : getInitialDateString())
+    setNominalInput(tx.nominal.toLocaleString('id-ID'))
+    setFormErrors({})
+  }
+
+  // Batal Edit Pengeluaran
+  const handleCancelEditExpense = () => {
+    setEditingExpense(null)
+    setNamaKegiatan('')
+    setTanggal(getInitialDateString())
+    setNominalInput('')
+    setFormErrors({})
   }
 
   // Handle Submit Form dengan Validasi Zod Schema
@@ -132,17 +164,29 @@ export function useFinance() {
 
     setFormErrors({})
 
-    await addExpense({
-      namaKegiatan: validation.data.namaKegiatan,
-      tanggal: validation.data.tanggal,
-      nominal: validation.data.nominal,
-      waktu: waktuRealtime,
-    })
+    if (editingExpense) {
+      await updateExpense(editingExpense.id, editingExpense.backendId, {
+        namaKegiatan: validation.data.namaKegiatan,
+        tanggal: validation.data.tanggal,
+        nominal: validation.data.nominal,
+      })
+      setEditingExpense(null)
+      setNamaKegiatan('')
+      setTanggal(getInitialDateString())
+      setNominalInput('')
+      setToastMessage('Pengeluaran berhasil diperbarui!')
+    } else {
+      await addExpense({
+        namaKegiatan: validation.data.namaKegiatan,
+        tanggal: validation.data.tanggal,
+        nominal: validation.data.nominal,
+        waktu: waktuRealtime,
+      })
+      setNamaKegiatan('')
+      setNominalInput('')
+      setToastMessage('Pengeluaran berhasil dicatat!')
+    }
 
-    // Reset Form & Show Feedback
-    setNamaKegiatan('')
-    setNominalInput('')
-    setToastMessage('Pengeluaran berhasil dicatat!')
     setTimeout(() => {
       setToastMessage(null)
     }, 3500)
@@ -151,6 +195,9 @@ export function useFinance() {
   const handleDeleteExpense = async (id: string, backendId?: number) => {
     const ok = window.confirm('Hapus catatan pengeluaran ini?')
     if (!ok) return
+    if (editingExpense?.id === id) {
+      handleCancelEditExpense()
+    }
     await deleteExpense(id, backendId)
     setToastMessage('Pengeluaran berhasil dihapus')
     setTimeout(() => {
@@ -162,6 +209,7 @@ export function useFinance() {
     searchQuery,
     setSearchQuery,
     filteredTransactions,
+    editingExpense,
     namaKegiatan,
     setNamaKegiatan: handleNamaKegiatanChange,
     tanggal,
@@ -171,6 +219,8 @@ export function useFinance() {
     waktuRealtime,
     formErrors,
     toastMessage,
+    handleStartEditExpense,
+    handleCancelEditExpense,
     handleSubmitExpense,
     handleDeleteExpense,
     totalPemasukan,

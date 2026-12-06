@@ -63,30 +63,7 @@ export function ProductDetailView() {
     return products.map((prod, idx) => ({
       no: idx + 1,
       waktuInput: 'Tersedia',
-      fotoIcon:
-        prod.imageType === 'buku-sidu'
-          ? '📓'
-          : prod.imageType === 'kain-kafan'
-          ? '🧵'
-          : prod.imageType === 'seragam-pramuka'
-          ? '👔'
-          : prod.imageType === 'pensil-faber'
-          ? '✏️'
-          : prod.imageType === 'spidol-snowman'
-          ? '🖊️'
-          : prod.imageType === 'minyak-wangi'
-          ? '🧴'
-          : prod.imageType === 'tas-ransel'
-          ? '🎒'
-          : prod.imageType === 'kapas-medis'
-          ? '🧻'
-          : prod.imageType === 'penghapus-joyko'
-          ? '🧼'
-          : prod.imageType === 'seragam-merah-putih'
-          ? '👕'
-          : prod.imageType === 'tikar-pandan'
-          ? '🎋'
-          : '📦',
+      fotoIcon: '',
       namaProduk: prod.namaProduk,
       kategori: prod.kategori as 'ATK' | 'Perlengkapan Sekolah' | 'Perlengkapan Jenazah',
       jumlahMasuk: `${prod.stokJumlah} ${prod.stokSatuan}`,
@@ -438,7 +415,9 @@ export function ProductDetailView() {
                           className="w-8 h-8 rounded-lg object-cover mx-auto border border-purple-100"
                         />
                       ) : (
-                        <span className="text-base select-none">{item.fotoIcon}</span>
+                        <div className="w-8 h-8 rounded-lg bg-purple-50 border border-purple-100 text-[#673ee8] flex items-center justify-center mx-auto">
+                          <Package className="w-4 h-4" />
+                        </div>
                       )}
                     </td>
 

@@ -6,6 +6,13 @@ import {
   type ForgotPasswordFormData,
 } from '../schemas/forgotPasswordSchema'
 
+function normalizePhoneDigits(raw: string): string {
+  const digits = raw.replace(/\D/g, '')
+  if (digits.startsWith('62')) return digits.slice(2)
+  if (digits.startsWith('0')) return digits.slice(1)
+  return digits
+}
+
 export function useForgotPassword() {
   const navigate = useNavigate()
   const [formData, setFormData] = useState<ForgotPasswordFormData>({
@@ -55,7 +62,7 @@ export function useForgotPassword() {
   }
 
   const handleContactSupervisor = () => {
-    showToast('📞 Menghubungi Supervisor: Pak Rahmad (+62 812-8899-0011)...')
+    showToast('📞 Silakan hubungi Admin/Owner UD Ulfa untuk bantuan pemulihan akun.')
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -76,21 +83,38 @@ export function useForgotPassword() {
     }
 
     setIsSubmitting(true)
-    const targetEmail =
-      formData.email || (formData.phoneNumber ? `${formData.phoneNumber}@udulfa.com` : 'admin@udulfa.com')
-    sessionStorage.setItem('udulfa_reset_email', targetEmail)
+
+    const isEmailMethod = formData.method === 'email'
+    const normalizedPhone = normalizePhoneDigits(formData.phoneNumber || '')
+    const displayTarget = isEmailMethod
+      ? (formData.email || '').trim()
+      : `+62 ${normalizedPhone}`
+
+    const akunPayload = isEmailMethod
+      ? (formData.email || '').trim()
+      : normalizedPhone
+
+    sessionStorage.setItem('udulfa_reset_akun', akunPayload)
+    sessionStorage.setItem('udulfa_reset_email', akunPayload)
+    sessionStorage.setItem('udulfa_reset_method', formData.method)
+    sessionStorage.setItem('udulfa_reset_target', displayTarget)
+    sessionStorage.removeItem('udulfa_server_otp')
 
     api.auth
-      .lupaPassword(targetEmail)
+      .lupaPassword(akunPayload)
       .then((res) => {
         setIsSubmitting(false)
         setIsOtpSent(true)
-        const target =
-          formData.method === 'whatsapp'
-            ? `nomor WhatsApp +62 ${formData.phoneNumber}`
-            : `email ${formData.email}`
+        if (res.otp) {
+          sessionStorage.setItem('udulfa_server_otp', res.otp)
+        }
+        const label = isEmailMethod
+          ? `email ${displayTarget}`
+          : `WhatsApp ${displayTarget}`
         showToast(
-          res.message || `📲 Kode OTP 6-digit berhasil dikirimkan ke ${target}!`
+          res.otp
+            ? `📲 Kode OTP (${res.otp}) dikirimkan ke ${label}!`
+            : res.message || `📲 Permintaan OTP telah dikirimkan ke ${label}!`
         )
         setTimeout(() => {
           navigate('/verify-otp')
@@ -98,13 +122,9 @@ export function useForgotPassword() {
       })
       .catch((err: any) => {
         setIsSubmitting(false)
-        // Jika server ngrok/offline, tetap arahkan ke verify-otp untuk pengujian dengan notifikasi
         showToast(
-          `⚠️ Server info: ${err.message || 'Mengirim OTP via SMS/WA'}. Mengarahkan ke verifikasi...`
+          `⚠️ ${err.message || 'Gagal menghubungi server OTP. Silakan coba lagi.'}`
         )
-        setTimeout(() => {
-          navigate('/verify-otp')
-        }, 800)
       })
   }
 
@@ -121,4 +141,3 @@ export function useForgotPassword() {
     handleSubmit,
   }
 }
-

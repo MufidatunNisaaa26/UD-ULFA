@@ -5,7 +5,7 @@ export const resetPasswordSchema = z
     newPassword: z
       .string()
       .min(1, 'Kata sandi baru wajib diisi.')
-      .min(6, 'Kata sandi baru minimal 6 karakter.')
+      .min(8, 'Kata sandi baru minimal 8 karakter.')
       .refine((val) => !/\s/.test(val), {
         message: 'Kata sandi tidak boleh mengandung spasi.',
       }),

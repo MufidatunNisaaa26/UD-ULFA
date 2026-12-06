@@ -59,6 +59,7 @@ interface TransactionState {
   isLoading: boolean
   error: string | null
   fetchTransactions: () => Promise<void>
+  fetchTransactionDetail: (backendId: number) => Promise<void>
   addItem: (product: {
     id: string
     name: string
@@ -90,6 +91,13 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     try {
       const reports = await api.transaksi.getLaporan()
       if (Array.isArray(reports)) {
+        const existingMap = new Map<number, TransactionItem[]>()
+        get().completedTransactions.forEach((tx) => {
+          if (tx.backendId && tx.items && tx.items.length > 0) {
+            existingMap.set(tx.backendId, tx.items)
+          }
+        })
+
         const mapped: CompletedTransaction[] = reports.map((r: ApiTransactionReceipt) => {
           const d = r.tanggal ? new Date(r.tanggal) : new Date()
           const dateStr = d.toLocaleDateString('id-ID', {
@@ -102,6 +110,18 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
               hour: '2-digit',
               minute: '2-digit',
             }) + ' WIB'
+
+          const mappedItems: TransactionItem[] =
+            r.items && r.items.length > 0
+              ? r.items.map((it, idx) => ({
+                  id: `trx-${r.id}-${idx}`,
+                  productId: String(it.produk_id),
+                  name: it.nama || `Produk #${it.produk_id}`,
+                  unitPrice: it.subtotal && it.jumlah ? it.subtotal / it.jumlah : 0,
+                  quantity: it.jumlah,
+                  subtotal: it.subtotal || 0,
+                }))
+              : existingMap.get(r.id) || []
 
           return {
             id: r.no_transaksi || String(r.id),
@@ -116,14 +136,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
             cashReceived: Number(r.uang_diterima) || Number(r.total_harga) || 0,
             change: Number(r.kembalian) || 0,
             paymentMethod: (r.metode_pembayaran as any) || 'Tunai',
-            items: (r.items || []).map((it, idx) => ({
-              id: `trx-${r.id}-${idx}`,
-              productId: String(it.produk_id),
-              name: it.nama || `Produk #${it.produk_id}`,
-              unitPrice: it.subtotal && it.jumlah ? it.subtotal / it.jumlah : 0,
-              quantity: it.jumlah,
-              subtotal: it.subtotal || 0,
-            })),
+            items: mappedItems,
           }
         })
 
@@ -143,6 +156,42 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
         isLoading: false,
         error: err.message || 'Gagal sinkron transaksi dari server',
       })
+    }
+  },
+
+  fetchTransactionDetail: async (backendId: number) => {
+    if (!backendId || backendId <= 0) return
+    try {
+      const detail = await api.transaksi.getDetailLaporan(backendId)
+      if (!detail || !Array.isArray(detail.items)) return
+
+      const mappedItems: TransactionItem[] = detail.items.map((it, idx) => ({
+        id: `trx-${backendId}-${idx}`,
+        productId: String(it.produk_id),
+        name: it.nama || `Produk #${it.produk_id}`,
+        unitPrice: it.subtotal && it.jumlah ? it.subtotal / it.jumlah : 0,
+        quantity: it.jumlah,
+        subtotal: it.subtotal || 0,
+      }))
+
+      const updated = get().completedTransactions.map((tx) =>
+        tx.backendId === backendId
+          ? {
+              ...tx,
+              items: mappedItems,
+              cashReceived:
+                detail.uang_diterima != null
+                  ? Number(detail.uang_diterima)
+                  : tx.cashReceived,
+              change:
+                detail.kembalian != null ? Number(detail.kembalian) : tx.change,
+            }
+          : tx
+      )
+      saveLocalTransactions(updated)
+      set({ completedTransactions: updated })
+    } catch (err) {
+      console.warn(`Gagal memuat detail laporan transaksi #${backendId}:`, err)
     }
   },
 
@@ -235,6 +284,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     }
 
     // 1. Simpan ke backend API
+    let syncedWithBackend = false
     try {
       const numericFallbackId = parseInt(
         checkout.items[0]?.productId.replace(/\D/g, '') || '1',
@@ -256,6 +306,7 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       if (res && res.id) {
         record.backendId = res.id
         if (res.no_transaksi) record.transactionNumber = res.no_transaksi
+        syncedWithBackend = true
       }
     } catch (err) {
       console.warn('Gagal simpan transaksi ke server BE, tetap disimpan di lokal:', err)
@@ -268,42 +319,46 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
     const updated = [record, ...current]
     saveLocalTransactions(updated)
 
-    // 2. Kurangi stok produk secara lokal & sinkronkan
-    try {
-      const productStore = useProductStore.getState()
-      if (productStore && checkout.items) {
-        checkout.items.forEach((item) => {
-          const prod = productStore.products.find(
-            (p) => p.id === item.productId || p.namaProduk === item.name
-          )
-          if (prod) {
-            const nextQty = Math.max(0, prod.stokJumlah - item.quantity)
-            productStore.updateProduct(prod.id, {
-              stokJumlah: nextQty,
-              stokText: `${nextQty} ${prod.stokSatuan || 'Pcs'}`,
-            })
-          }
-        })
-      }
-    } catch (e) {
-      console.warn('Gagal kurangi stok lokal:', e)
-    }
-
-    // 3. Catat otomatis ke modul Keuangan sebagai Pemasukan
-    try {
-      useFinanceStore.getState().addIncome({
-        noTransaksi: checkout.transactionNumber || record.id,
-        nominal: checkout.totalBayar,
-      })
-    } catch (e) {
-      console.warn('Gagal catat pemasukan keuangan:', e)
-    }
-
     set((state) => ({
       transactionCount: state.transactionCount + 1,
       completedTransactions: updated,
       cartItems: [],
     }))
+
+    if (syncedWithBackend) {
+      // Backend sudah otomatis mengurangi stok & mencatat laporan pemasukan
+      await useFinanceStore.getState().fetchTransactions()
+    } else {
+      // Fallback offline: kurangi stok dan catat pemasukan secara lokal
+      try {
+        const productStore = useProductStore.getState()
+        if (productStore && checkout.items) {
+          checkout.items.forEach((item) => {
+            const prod = productStore.products.find(
+              (p) => p.id === item.productId || p.namaProduk === item.name
+            )
+            if (prod) {
+              const nextQty = Math.max(0, prod.stokJumlah - item.quantity)
+              productStore.updateProduct(prod.id, {
+                stokJumlah: nextQty,
+                stokText: `${nextQty} ${prod.stokSatuan || 'Pcs'}`,
+              })
+            }
+          })
+        }
+      } catch (e) {
+        console.warn('Gagal kurangi stok lokal:', e)
+      }
+
+      try {
+        useFinanceStore.getState().addIncome({
+          noTransaksi: checkout.transactionNumber || record.id,
+          nominal: checkout.totalBayar,
+        })
+      } catch (e) {
+        console.warn('Gagal catat pemasukan keuangan:', e)
+      }
+    }
 
     return record
   },
@@ -313,21 +368,25 @@ export const useTransactionStore = create<TransactionState>((set, get) => ({
       get().completedTransactions.length > 0
         ? get().completedTransactions
         : loadLocalTransactions()
+    const targetTx = current.find(
+      (t) => t.id === id || t.transactionNumber === id
+    )
     const updated = current.filter(
       (t) => t.id !== id && t.transactionNumber !== id
     )
     saveLocalTransactions(updated)
     set({ completedTransactions: updated })
 
-    const targetId = backendId || (parseInt(id.replace(/\D/g, ''), 10) || null)
-    if (targetId) {
+    const targetId = backendId || targetTx?.backendId || null
+    if (targetId && targetId > 0) {
       try {
         await api.transaksi.void(targetId)
         return true
       } catch (err) {
         console.warn('Gagal membatalkan transaksi di server:', err)
+        return false
       }
     }
-    return true
+    return false
   },
 }))

@@ -1,5 +1,10 @@
 import { create } from 'zustand'
-import { api, type ApiProduct } from '../../../services/api'
+import {
+  api,
+  resolveApiImageUrl,
+  type ApiCategory,
+  type ApiProduct,
+} from '../../../services/api'
 import type { ProductCategory } from '../schemas/productSchema'
 
 export interface ProductItem {
@@ -13,7 +18,8 @@ export interface ProductItem {
   stokJumlah: number
   stokSatuan: string
   stokText?: string
-  imageType:
+  imageType?:
+    | 'default'
     | 'buku-sidu'
     | 'kain-kafan'
     | 'seragam-pramuka'
@@ -46,7 +52,11 @@ function loadLocalProducts(): ProductItem[] {
           localStorage.removeItem('udulfa_local_products')
           return []
         }
-        return parsed
+        // Pastikan produk tanpa foto tidak memakai fallback ikon buku-sidu lama
+        return parsed.map((p: ProductItem) => ({
+          ...p,
+          imageType: p.imageType === 'buku-sidu' ? undefined : p.imageType,
+        }))
       }
     }
     return []
@@ -82,19 +92,24 @@ function mapApiToProductItem(item: ApiProduct, idx: number): ProductItem {
     stokJumlah: Number(item.stok) || 0,
     stokSatuan: 'Pcs',
     stokText: `${item.stok} Pcs`,
-    imageType: 'buku-sidu',
-    customImageUrl:
-      item.gambar && !item.gambar.includes('placehold.co')
-        ? item.gambar
-        : undefined,
+    imageType: undefined,
+    customImageUrl: resolveApiImageUrl(item.gambar),
   }
 }
 
 interface ProductState {
   products: ProductItem[]
+  categories: ApiCategory[]
   isLoading: boolean
   error: string | null
   fetchProducts: () => Promise<void>
+  fetchCategories: () => Promise<void>
+  fetchProductById: (id: string) => Promise<ProductItem | null>
+  adjustStock: (
+    id: string,
+    aksi: 'tambah' | 'kurang',
+    jumlah: number
+  ) => Promise<boolean>
   addProduct: (
     newProduct: Omit<ProductItem, 'id' | 'no' | 'sku'>,
     imageFile?: File | null
@@ -110,6 +125,7 @@ interface ProductState {
 
 export const useProductStore = create<ProductState>((set, get) => ({
   products: loadLocalProducts(),
+  categories: [],
   isLoading: false,
   error: null,
 
@@ -117,7 +133,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
     set({ isLoading: true, error: null })
     try {
       const data = await api.produk.getAll()
-      if (Array.isArray(data) && data.length > 0) {
+      if (Array.isArray(data)) {
         const mapped = data.map(mapApiToProductItem)
         saveLocalProducts(mapped)
         set({ products: mapped, isLoading: false })
@@ -127,6 +143,83 @@ export const useProductStore = create<ProductState>((set, get) => ({
     } catch (err: any) {
       console.warn('Backend API produk offline, menggunakan data lokal terintegrasi:', err)
       set({ products: loadLocalProducts(), isLoading: false })
+    }
+  },
+
+  fetchCategories: async () => {
+    try {
+      const data = await api.kategori.getAll()
+      if (Array.isArray(data)) {
+        set({ categories: data })
+      }
+    } catch (err) {
+      console.warn('Gagal memuat daftar kategori dari server:', err)
+    }
+  },
+
+  fetchProductById: async (id: string) => {
+    try {
+      const data = await api.produk.getById(id)
+      if (!data) return null
+      const existingIdx = get().products.findIndex((p) => p.id === String(data.id))
+      const mapped = mapApiToProductItem(data, existingIdx >= 0 ? existingIdx : 0)
+      if (existingIdx >= 0) {
+        const updated = get().products.map((p) =>
+          p.id === mapped.id ? mapped : p
+        )
+        saveLocalProducts(updated)
+        set({ products: updated })
+      }
+      return mapped
+    } catch (err) {
+      console.warn(`Gagal memuat detail produk #${id}:`, err)
+      return null
+    }
+  },
+
+  adjustStock: async (id, aksi, jumlah) => {
+    if (jumlah <= 0) return false
+    const currentProducts = get().products.length > 0 ? get().products : loadLocalProducts()
+    const target = currentProducts.find((p) => p.id === id)
+    if (!target) return false
+
+    const nextQty =
+      aksi === 'tambah'
+        ? target.stokJumlah + jumlah
+        : Math.max(0, target.stokJumlah - jumlah)
+
+    const optimistic = currentProducts.map((p) =>
+      p.id === id
+        ? {
+            ...p,
+            stokJumlah: nextQty,
+            stokText: `${nextQty} ${p.stokSatuan || 'Pcs'}`,
+          }
+        : p
+    )
+    saveLocalProducts(optimistic)
+    set({ products: optimistic })
+
+    try {
+      const res = await api.produk.updateStok(id, aksi, jumlah)
+      if (res && typeof res.stokBaru === 'number') {
+        const synced = get().products.map((p) =>
+          p.id === id
+            ? {
+                ...p,
+                stokJumlah: res.stokBaru,
+                stokText: `${res.stokBaru} ${p.stokSatuan || 'Pcs'}`,
+              }
+            : p
+        )
+        saveLocalProducts(synced)
+        set({ products: synced })
+      }
+      return true
+    } catch (err) {
+      console.warn(`Gagal update stok produk #${id} ke server:`, err)
+      await get().fetchProducts()
+      return false
     }
   },
 
@@ -171,6 +264,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
           deskripsi: '-',
         })
       }
+      await get().fetchProducts()
       return true
     } catch (err: any) {
       console.warn('Gagal sync produk ke server API, data tersimpan aman di lokal:', err)
@@ -209,6 +303,7 @@ export const useProductStore = create<ProductState>((set, get) => ({
           stok: updated.stokJumlah,
         })
       }
+      await get().fetchProducts()
       return true
     } catch (err: any) {
       console.warn('Gagal sync update produk ke server, data diperbarui di lokal:', err)

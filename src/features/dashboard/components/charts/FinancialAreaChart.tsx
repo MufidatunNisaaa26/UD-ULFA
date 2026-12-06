@@ -11,10 +11,10 @@ interface DayFinancial {
 const DAY_LABELS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
 
 export function FinancialAreaChart() {
-  const { transactions } = useFinanceStore()
+  const { transactions, rekap, financeGrafik } = useFinanceStore()
   const [hoveredDay, setHoveredDay] = useState<DayFinancial | null>(null)
 
-  // Hitung data 7 hari & ringkasan dari store keuangan
+  // Hitung data 7 hari & ringkasan dari API keuangan (/keuangan/rekap & /keuangan/grafik) dengan fallback lokal
   const { financialData, totalPemasukan, totalPengeluaran, labaBersih, maxVal } =
     useMemo(() => {
       let masuk = 0
@@ -26,27 +26,46 @@ export function FinancialAreaChart() {
         dayTotals[i] = { masuk: 0, keluar: 0 }
       }
 
-      transactions.forEach((tx) => {
-        if (tx.kategori === 'Pemasukan') {
-          masuk += tx.nominal
-        } else if (tx.kategori === 'Pengeluaran') {
-          keluar += tx.nominal
-        }
-
-        if (tx.isoDate) {
-          const d = new Date(tx.isoDate)
-          // getDay: 0 is Sunday, 1 is Monday ... convert so Monday is 0
+      if (financeGrafik.length > 0) {
+        const last7 = financeGrafik.slice(-7)
+        last7.forEach((pt) => {
+          const d = new Date(pt.tanggal)
           const jsDay = d.getDay()
           const customDay = jsDay === 0 ? 6 : jsDay - 1
           if (dayTotals[customDay]) {
-            if (tx.kategori === 'Pemasukan') {
-              dayTotals[customDay].masuk += tx.nominal
-            } else {
-              dayTotals[customDay].keluar += tx.nominal
+            dayTotals[customDay].masuk += Number(pt.pemasukan) || 0
+            dayTotals[customDay].keluar += Number(pt.pengeluaran) || 0
+          }
+        })
+      } else {
+        transactions.forEach((tx) => {
+          if (tx.isoDate) {
+            const d = new Date(tx.isoDate)
+            const jsDay = d.getDay()
+            const customDay = jsDay === 0 ? 6 : jsDay - 1
+            if (dayTotals[customDay]) {
+              if (tx.kategori === 'Pemasukan') {
+                dayTotals[customDay].masuk += tx.nominal
+              } else {
+                dayTotals[customDay].keluar += tx.nominal
+              }
             }
           }
-        }
-      })
+        })
+      }
+
+      if (rekap) {
+        masuk = Number(rekap.pemasukan) || 0
+        keluar = Number(rekap.pengeluaran) || 0
+      } else {
+        transactions.forEach((tx) => {
+          if (tx.kategori === 'Pemasukan') {
+            masuk += tx.nominal
+          } else if (tx.kategori === 'Pengeluaran') {
+            keluar += tx.nominal
+          }
+        })
+      }
 
       const list: DayFinancial[] = DAY_LABELS.map((label, idx) => {
         const item = dayTotals[idx] || { masuk: 0, keluar: 0 }
@@ -68,10 +87,10 @@ export function FinancialAreaChart() {
         financialData: list,
         totalPemasukan: masuk,
         totalPengeluaran: keluar,
-        labaBersih: masuk - keluar,
+        labaBersih: rekap ? Number(rekap.laba_bersih) : masuk - keluar,
         maxVal: highest * 1.25,
       }
-    }, [transactions])
+    }, [transactions, rekap, financeGrafik])
 
   const width = 480
   const height = 150

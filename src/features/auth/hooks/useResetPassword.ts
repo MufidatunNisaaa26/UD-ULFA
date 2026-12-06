@@ -92,29 +92,42 @@ export function useResetPassword() {
     }
 
     setIsSubmitting(true)
-    const email =
-      sessionStorage.getItem('udulfa_reset_email') || 'admin@udulfa.com'
-    const otp = sessionStorage.getItem('udulfa_reset_otp') || '000000'
+    const akun =
+      sessionStorage.getItem('udulfa_reset_akun') ||
+      sessionStorage.getItem('udulfa_reset_email') ||
+      ''
+    const otp = sessionStorage.getItem('udulfa_reset_otp') || ''
 
     api.auth
       .resetPassword({
-        email,
+        akun,
         otp,
-        password: formData.newPassword,
+        password_baru: formData.newPassword,
       })
-      .then(() => {
+      .then((res) => {
         setIsSubmitting(false)
+        sessionStorage.removeItem('udulfa_reset_akun')
         sessionStorage.removeItem('udulfa_reset_email')
+        sessionStorage.removeItem('udulfa_reset_method')
+        sessionStorage.removeItem('udulfa_reset_target')
         sessionStorage.removeItem('udulfa_reset_otp')
-        showToast('🎉 Kata sandi berhasil diperbarui via server! Mengalihkan ke login...')
+        sessionStorage.removeItem('udulfa_server_otp')
+        showToast(
+          res.message ||
+            '🎉 Kata sandi berhasil diperbarui via server! Mengalihkan ke login...'
+        )
         setTimeout(() => {
           navigate('/login')
         }, 1200)
       })
       .catch((err: any) => {
         setIsSubmitting(false)
+        setErrors({
+          newPassword:
+            err.message || 'Kode OTP tidak valid/kedaluwarsa atau gagal reset kata sandi.',
+        })
         showToast(
-          err.message || 'Gagal memperbarui kata sandi. Silakan coba kembali.'
+          err.message || 'Gagal memperbarui kata sandi. Silakan cek kode OTP Anda.'
         )
       })
   }

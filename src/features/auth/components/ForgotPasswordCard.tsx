@@ -122,7 +122,7 @@ export function ForgotPasswordCard({
                 type="email"
                 value={formData.email}
                 onChange={onInputChange}
-                placeholder="admin.kasir@udulfa.com"
+                placeholder="admin@udulfa.com"
                 className="w-full h-full text-sm text-slate-800 placeholder:text-slate-400 outline-none bg-transparent"
               />
             </div>

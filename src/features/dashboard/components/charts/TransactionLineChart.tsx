@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { ShoppingCart, Flame } from 'lucide-react'
 import { useTransactionStore } from '../../stores/useTransactionStore'
+import { useDashboardStore } from '../../stores/useDashboardStore'
 
 interface HourlyData {
   time: string
@@ -25,10 +26,33 @@ export function TransactionLineChart() {
   const completedTransactions = useTransactionStore(
     (state) => state.completedTransactions
   )
+  const dailyGrafik = useDashboardStore((state) => state.dailyGrafik)
   const [hoveredPoint, setHoveredPoint] = useState<HourlyData | null>(null)
 
-  // Hitung jumlah transaksi berdasarkan jam operasional
+  // Hitung jumlah transaksi berdasarkan data API /dashboard/grafik (7 hari) atau jam operasional
   const { hourlyData, peakData, totalCount } = useMemo(() => {
+    if (dailyGrafik.length > 0 && completedTransactions.length === 0) {
+      const list: HourlyData[] = dailyGrafik.map((d) => ({
+        time: d.tanggal.slice(5),
+        count: Number(d.jumlah_transaksi) || 0,
+      }))
+      let maxVal = 0
+      let peakLabel = list[0]?.time || '-'
+      let sum = 0
+      list.forEach((item) => {
+        sum += item.count
+        if (item.count > maxVal) {
+          maxVal = item.count
+          peakLabel = item.time
+        }
+      })
+      return {
+        hourlyData: list,
+        peakData: { time: peakLabel, count: maxVal },
+        totalCount: sum,
+      }
+    }
+
     const counts: Record<string, number> = {}
     DEFAULT_HOURS.forEach((h) => {
       counts[h] = 0
@@ -63,7 +87,7 @@ export function TransactionLineChart() {
       peakData: { time: peakHour, count: maxVal },
       totalCount: completedTransactions.length,
     }
-  }, [completedTransactions])
+  }, [completedTransactions, dailyGrafik])
 
   const maxVal = Math.max(10, peakData.count + 4)
   const width = 480

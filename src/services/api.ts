@@ -1,19 +1,34 @@
 /**
  * API Service untuk UD ULFA
- * Terhubung ke backend https://sliver-impeach-tree.ngrok-free.dev/api
+ * Terhubung ke backend https://toko-ulfa-production.up.railway.app/api
  */
 
-const BASE_URL =
+export const BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ||
-  'https://sliver-impeach-tree.ngrok-free.dev/api'
+  'https://toko-ulfa-production.up.railway.app/api'
+).replace(/\/+$/, '')
+
+export const API_ORIGIN = BASE_URL.replace(/\/api$/i, '')
+
+export function resolveApiImageUrl(gambar?: string | null): string | undefined {
+  if (!gambar) return undefined
+  const trimmed = gambar.trim()
+  if (!trimmed || trimmed.includes('placehold.co')) return undefined
+  if (
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('data:') ||
+    trimmed.startsWith('blob:')
+  ) {
+    return trimmed
+  }
+  return `${API_ORIGIN}${trimmed.startsWith('/') ? trimmed : `/${trimmed}`}`
+}
 
 // Helper request umum
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('udulfa_token')
   const headers = new Headers(options.headers || {})
-
-  // Bypass halaman peringatan free ngrok
-  headers.set('ngrok-skip-browser-warning', '69420')
 
   // Lampirkan JWT Bearer token jika sudah login
   if (token && !headers.has('Authorization')) {
@@ -120,6 +135,22 @@ export interface ApiExpense {
   tanggal: string
 }
 
+export interface ApiFinanceRekap {
+  periode: { dari: string | null; sampai: string | null }
+  pemasukan: number
+  pengeluaran: number
+  laba_bersih: number
+  jumlah_transaksi: number
+  jumlah_pengeluaran: number
+}
+
+export interface ApiFinanceDailyPoint {
+  tanggal: string
+  pemasukan: number
+  pengeluaran: number
+  laba: number
+}
+
 export interface ApiUser {
   id: number
   username: string
@@ -143,17 +174,17 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    getMe: () => request<{ user: ApiUser }>('/auth/me'),
+    getMe: () => request<ApiUser | { user: ApiUser }>('/auth/me'),
     logout: () =>
       request<{ message: string }>('/auth/logout', {
         method: 'POST',
       }),
-    lupaPassword: (email: string) =>
-      request<{ message: string }>('/auth/lupa-password', {
+    lupaPassword: (akun: string) =>
+      request<{ message: string; otp?: string }>('/auth/lupa-password', {
         method: 'POST',
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ akun }),
       }),
-    resetPassword: (body: { email: string; otp: string; password: string }) =>
+    resetPassword: (body: { akun: string; otp: string; password_baru: string }) =>
       request<{ message: string }>('/auth/reset-password', {
         method: 'POST',
         body: JSON.stringify(body),
@@ -238,10 +269,13 @@ export const api = {
       if (params?.dari) q.append('dari', params.dari)
       if (params?.sampai) q.append('sampai', params.sampai)
       const queryStr = q.toString() ? `?${q.toString()}` : ''
+      const token = localStorage.getItem('udulfa_token')
+      const headers: Record<string, string> = {}
+      if (token) {
+        headers.Authorization = `Bearer ${token}`
+      }
       const res = await fetch(`${BASE_URL}/laporan/export${queryStr}`, {
-        headers: {
-          'ngrok-skip-browser-warning': '69420',
-        },
+        headers,
       })
       if (!res.ok) throw new Error('Gagal mengunduh laporan CSV')
       const blob = await res.blob()
@@ -270,10 +304,31 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    update: (
+      id: number | string,
+      body: { keterangan?: string; jumlah?: number; tanggal?: string }
+    ) =>
+      request<{ message: string }>(`/pengeluaran/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
     delete: (id: number | string) =>
       request<{ message: string }>(`/pengeluaran/${id}`, {
         method: 'DELETE',
       }),
+  },
+
+  // Rekap & Grafik Keuangan
+  keuangan: {
+    getRekap: (params?: { dari?: string; sampai?: string }) => {
+      const q = new URLSearchParams()
+      if (params?.dari) q.append('dari', params.dari)
+      if (params?.sampai) q.append('sampai', params.sampai)
+      const queryStr = q.toString() ? `?${q.toString()}` : ''
+      return request<ApiFinanceRekap>(`/keuangan/rekap${queryStr}`)
+    },
+    getGrafik: (hari = 30) =>
+      request<ApiFinanceDailyPoint[]>(`/keuangan/grafik?hari=${hari}`),
   },
 
   // Dashboard & Statistik

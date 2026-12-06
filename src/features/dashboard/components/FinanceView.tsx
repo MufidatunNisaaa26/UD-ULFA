@@ -5,6 +5,7 @@ import {
   TrendingDown,
   CheckCircle2,
   Clock,
+  Pencil,
   Trash2,
   ReceiptText,
   PlusCircle,
@@ -16,6 +17,7 @@ export function FinanceView() {
     searchQuery,
     setSearchQuery,
     filteredTransactions,
+    editingExpense,
     namaKegiatan,
     setNamaKegiatan,
     tanggal,
@@ -25,6 +27,8 @@ export function FinanceView() {
     handleNominalChange,
     formErrors,
     toastMessage,
+    handleStartEditExpense,
+    handleCancelEditExpense,
     handleSubmitExpense,
     handleDeleteExpense,
     totalPemasukan,
@@ -138,7 +142,7 @@ export function FinanceView() {
                     <th className="py-3 px-3 text-left">KETERANGAN</th>
                     <th className="py-3 px-3 w-28 text-center">KATEGORI</th>
                     <th className="py-3 px-3 w-32 text-right">NOMINAL</th>
-                    <th className="py-3 px-2 text-center w-10 rounded-r-[12px]"></th>
+                    <th className="py-3 px-2 text-center w-16 rounded-r-[12px]">AKSI</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100/80">
@@ -190,17 +194,30 @@ export function FinanceView() {
                           </span>
                         </td>
 
-                        {/* AKSI HAPUS (Hanya untuk pengeluaran) */}
-                        <td className="py-3 px-2 text-center w-10">
+                        {/* AKSI EDIT & HAPUS (Hanya untuk pengeluaran) */}
+                        <td className="py-3 px-2 text-center w-16">
                           {!isPemasukan && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteExpense(trx.id, trx.backendId)}
-                              title="Hapus Pengeluaran"
-                              className="p-1 rounded-[8px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all opacity-80 group-hover:opacity-100 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  handleStartEditExpense(trx)
+                                  setMobileTab('input')
+                                }}
+                                title="Edit Pengeluaran"
+                                className="p-1 rounded-[8px] text-slate-400 hover:text-[#673ee8] hover:bg-purple-50 transition-all opacity-80 group-hover:opacity-100 cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteExpense(trx.id, trx.backendId)}
+                                title="Hapus Pengeluaran"
+                                className="p-1 rounded-[8px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-all opacity-80 group-hover:opacity-100 cursor-pointer"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>
@@ -218,11 +235,22 @@ export function FinanceView() {
             mobileTab === 'input' ? 'flex' : 'hidden lg:flex'
           }`}
         >
-          {/* Form Input Pengeluaran */}
+          {/* Form Input / Edit Pengeluaran */}
           <div className="space-y-3">
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-              Input Pengeluaran
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+                {editingExpense ? 'Edit Pengeluaran' : 'Input Pengeluaran'}
+              </h3>
+              {editingExpense && (
+                <button
+                  type="button"
+                  onClick={handleCancelEditExpense}
+                  className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg hover:bg-slate-100 cursor-pointer transition-colors"
+                >
+                  Batal
+                </button>
+              )}
+            </div>
 
             <form onSubmit={handleSubmitExpense} className="space-y-3">
               {/* Field: Nama Kegiatan / Keperluan */}
@@ -322,12 +350,12 @@ export function FinanceView() {
                 )}
               </div>
 
-              {/* Tombol Simpan Pengeluaran */}
+              {/* Tombol Simpan / Update Pengeluaran */}
               <button
                 type="submit"
                 className="w-full py-2.5 sm:py-3 rounded-[14px] bg-[#673ee8] hover:bg-[#582bc4] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-md shadow-purple-600/20 cursor-pointer transition-all mt-1"
               >
-                Simpan Pengeluaran
+                {editingExpense ? 'Simpan Perubahan' : 'Simpan Pengeluaran'}
               </button>
             </form>
           </div>

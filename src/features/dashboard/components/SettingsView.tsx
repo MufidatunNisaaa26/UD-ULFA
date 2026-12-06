@@ -4,6 +4,7 @@ import { useSettings } from '../hooks/useSettings'
 import { useProductStore } from '../stores/useProductStore'
 import { useTransactionStore } from '../stores/useTransactionStore'
 import { useFinanceStore } from '../stores/useFinanceStore'
+import { useDashboardStore } from '../stores/useDashboardStore'
 
 export function SettingsView() {
   const { accountInfo, securityInfo } = useSettings()
@@ -12,7 +13,7 @@ export function SettingsView() {
 
   const apiUrl =
     import.meta.env.VITE_API_BASE_URL ||
-    'https://sliver-impeach-tree.ngrok-free.dev/api'
+    'https://toko-ulfa-production.up.railway.app/api'
 
   const handleClearLocalStorage = async () => {
     const ok = window.confirm(
@@ -42,8 +43,10 @@ export function SettingsView() {
       // 3. Sinkronisasi ulang data segar dari server backend API
       await Promise.allSettled([
         useProductStore.getState().fetchProducts(),
+        useProductStore.getState().fetchCategories(),
         useTransactionStore.getState().fetchTransactions(),
         useFinanceStore.getState().fetchTransactions(),
+        useDashboardStore.getState().fetchDashboardData(7),
       ])
 
       setCleanNotice(

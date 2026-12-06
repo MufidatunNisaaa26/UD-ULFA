@@ -6,6 +6,8 @@ interface OtpVerificationCardProps {
   activeIndex: number
   error: string | null
   isSubmitting: boolean
+  resetMethod?: 'whatsapp' | 'email'
+  resetTarget?: string
   expireSeconds: number
   resendSeconds: number
   inputRefs: React.MutableRefObject<(HTMLInputElement | null)[]>
@@ -25,6 +27,8 @@ export function OtpVerificationCard({
   activeIndex,
   error,
   isSubmitting,
+  resetMethod = 'whatsapp',
+  resetTarget = 'kontak terdaftar Anda',
   resendSeconds,
   inputRefs,
   onDigitChange,
@@ -42,8 +46,9 @@ export function OtpVerificationCard({
           Verifikasi Kode OTP
         </h2>
         <p className="text-xs text-slate-500 leading-relaxed mt-2">
-          Masukkan 6 digit kode OTP yang telah dikirimkan ke WhatsApp Anda di{' '}
-          <span className="font-semibold text-slate-700">+62 *******7890</span>.
+          Masukkan 6 digit kode OTP yang telah dikirimkan ke{' '}
+          {resetMethod === 'email' ? 'Email' : 'WhatsApp'} Anda di{' '}
+          <span className="font-semibold text-slate-700 break-all">{resetTarget}</span>.
         </p>
       </div>
 

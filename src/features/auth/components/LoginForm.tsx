@@ -1,5 +1,5 @@
 import React from 'react'
-import { Lock, Eye, EyeOff, CircleUser, Loader2 } from 'lucide-react'
+import { Lock, Eye, EyeOff, CircleUser, Loader2, AlertCircle } from 'lucide-react'
 import type { LoginFormData } from '../schemas/loginSchema'
 
 interface LoginFormProps {
@@ -33,6 +33,17 @@ export function LoginForm({
 
       <form onSubmit={onSubmit} className="flex flex-1 flex-col justify-between" noValidate>
         <div>
+          {/* Pesan Error Umum (mis. Username/Password salah atau Server Offline) */}
+          {errors.general && (
+            <div
+              role="alert"
+              className="mb-3.5 flex items-start gap-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-500 mt-0.5" />
+              <span>{errors.general}</span>
+            </div>
+          )}
+
           {/* Nama Pengguna */}
           <div className="mb-3.5">
             <label

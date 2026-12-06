@@ -1,5 +1,11 @@
 import { create } from 'zustand'
-import { api, type ApiExpense, type ApiTransactionReceipt } from '../../../services/api'
+import {
+  api,
+  type ApiExpense,
+  type ApiTransactionReceipt,
+  type ApiFinanceRekap,
+  type ApiFinanceDailyPoint,
+} from '../../../services/api'
 
 export interface FinancialTransaction {
   id: string
@@ -52,6 +58,8 @@ function saveLocalFinance(transactions: FinancialTransaction[]) {
 
 interface FinanceState {
   transactions: FinancialTransaction[]
+  rekap: ApiFinanceRekap | null
+  financeGrafik: ApiFinanceDailyPoint[]
   isLoading: boolean
   error: string | null
   fetchTransactions: () => Promise<void>
@@ -61,6 +69,15 @@ interface FinanceState {
     waktu?: string
     nominal: number
   }) => Promise<boolean>
+  updateExpense: (
+    id: string,
+    backendId: number | undefined,
+    expense: {
+      namaKegiatan: string
+      tanggal: string
+      nominal: number
+    }
+  ) => Promise<boolean>
   addIncome: (income: {
     noTransaksi: string
     nominal: number
@@ -73,16 +90,27 @@ interface FinanceState {
 
 export const useFinanceStore = create<FinanceState>((set, get) => ({
   transactions: loadLocalFinance(),
+  rekap: null,
+  financeGrafik: [],
   isLoading: false,
   error: null,
 
   fetchTransactions: async () => {
     set({ isLoading: true, error: null })
     try {
-      const [laporan, expenses] = await Promise.all([
+      const [laporan, expenses, rekap, grafik] = await Promise.all([
         api.transaksi.getLaporan().catch(() => null),
         api.pengeluaran.getAll().catch(() => null),
+        api.keuangan.getRekap().catch(() => null),
+        api.keuangan.getGrafik(30).catch(() => null),
       ])
+
+      if (rekap) {
+        set({ rekap })
+      }
+      if (Array.isArray(grafik)) {
+        set({ financeGrafik: grafik })
+      }
 
       // Jika API offline (kedua endpoint gagal), gunakan data lokal
       if (!laporan && !expenses) {
@@ -200,13 +228,61 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
         jumlah: nominal,
         tanggal: isoDate,
       })
-      // Refresh setelah berhasil disimpan di server
-      get().fetchTransactions()
+      // Refresh setelah berhasil disimpan di server agar backendId langsung terisi
+      await get().fetchTransactions()
       return true
     } catch (err) {
       console.warn('Backend API offline, pengeluaran tersimpan aman di lokal:', err)
       return false
     }
+  },
+
+  updateExpense: async (id, backendId, { namaKegiatan, tanggal, nominal }) => {
+    let isoDate: string | undefined
+    try {
+      const parts = tanggal.split('/')
+      if (parts.length === 3) {
+        isoDate = `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`
+      }
+    } catch {
+      isoDate = new Date().toISOString().slice(0, 10)
+    }
+
+    const currentLocal = get().transactions.length > 0 ? get().transactions : loadLocalFinance()
+    const targetTx = currentLocal.find((tx) => tx.id === id)
+    const updated = currentLocal.map((tx) =>
+      tx.id === id
+        ? {
+            ...tx,
+            keterangan: namaKegiatan,
+            nominal,
+            isoDate: isoDate || tx.isoDate,
+            tanggalWaktu: `${tanggal}, ${tx.tanggalWaktu.split(',')[1]?.trim() || '00:00'}`,
+          }
+        : tx
+    )
+    saveLocalFinance(updated)
+    set({ transactions: updated })
+
+    const parsedExpId = id.startsWith('EXP-')
+      ? parseInt(id.replace('EXP-', ''), 10)
+      : null
+    const targetId = backendId || targetTx?.backendId || parsedExpId
+    if (targetId && targetId > 0) {
+      try {
+        await api.pengeluaran.update(targetId, {
+          keterangan: namaKegiatan,
+          jumlah: nominal,
+          tanggal: isoDate,
+        })
+        await get().fetchTransactions()
+        return true
+      } catch (err) {
+        console.warn('Gagal memperbarui pengeluaran di server:', err)
+        return false
+      }
+    }
+    return true
   },
 
   addIncome: ({ noTransaksi, nominal, tanggal, waktu }) => {
@@ -242,17 +318,22 @@ export const useFinanceStore = create<FinanceState>((set, get) => ({
 
   deleteExpense: async (id: string, backendId?: number) => {
     const currentLocal = get().transactions.length > 0 ? get().transactions : loadLocalFinance()
+    const targetTx = currentLocal.find((tx) => tx.id === id)
     const updated = currentLocal
       .filter((tx) => tx.id !== id)
       .map((t, idx) => ({ ...t, no: idx + 1 }))
     saveLocalFinance(updated)
     set({ transactions: updated })
 
-    const targetId = backendId || (parseInt(id.replace(/\D/g, ''), 10) || null)
-    if (targetId) {
+    // Hanya panggil API hapus pengeluaran jika punya backendId valid (atau id berawalan EXP-)
+    const parsedExpId = id.startsWith('EXP-')
+      ? parseInt(id.replace('EXP-', ''), 10)
+      : null
+    const targetId = backendId || targetTx?.backendId || parsedExpId
+    if (targetId && targetId > 0) {
       try {
         await api.pengeluaran.delete(targetId)
-        get().fetchTransactions()
+        await get().fetchTransactions()
         return true
       } catch (err) {
         console.warn('Gagal menghapus pengeluaran di server:', err)

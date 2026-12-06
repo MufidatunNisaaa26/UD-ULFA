@@ -7,17 +7,22 @@ interface FinancialSummaryCardProps {
 }
 
 export function FinancialSummaryCard({ onViewAll }: FinancialSummaryCardProps) {
-  const { transactions } = useFinanceStore()
+  const { transactions, rekap } = useFinanceStore()
 
   const { totalPemasukan, totalPengeluaran, marginStr } = useMemo(() => {
     let masuk = 0
     let keluar = 0
 
-    for (const t of transactions) {
-      if (t.kategori === 'Pemasukan') {
-        masuk += t.nominal
-      } else if (t.kategori === 'Pengeluaran') {
-        keluar += t.nominal
+    if (rekap) {
+      masuk = Number(rekap.pemasukan) || 0
+      keluar = Number(rekap.pengeluaran) || 0
+    } else {
+      for (const t of transactions) {
+        if (t.kategori === 'Pemasukan') {
+          masuk += t.nominal
+        } else if (t.kategori === 'Pengeluaran') {
+          keluar += t.nominal
+        }
       }
     }
 
@@ -31,7 +36,7 @@ export function FinancialSummaryCard({ onViewAll }: FinancialSummaryCardProps) {
       totalPengeluaran: keluar,
       marginStr: `${margin.toFixed(1)}%`,
     }
-  }, [transactions])
+  }, [transactions, rekap])
 
   return (
     <div className="bg-white rounded-[15px] p-3.5 sm:p-5 lg:p-4 shadow-[0_4px_24px_rgba(103,62,232,0.04)] border border-purple-100/40 flex flex-col justify-between h-full select-none overflow-hidden">

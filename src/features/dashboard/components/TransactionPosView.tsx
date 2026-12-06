@@ -7,6 +7,7 @@ import {
   Trash2,
   Clock,
   ShoppingBag,
+  Package,
   CheckCircle2,
   Printer,
   AlertCircle,
@@ -153,12 +154,18 @@ export function TransactionPosView() {
                   >
                     {/* Gambar Produk */}
                     <div className="w-full aspect-[4/3] rounded-[12px] bg-[#f5f3fb] overflow-hidden mb-2 relative flex items-center justify-center">
-                      <img
-                        src={product.imageUrl}
-                        alt={product.name}
-                        loading="lazy"
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                      />
+                      {product.imageUrl ? (
+                        <img
+                          src={product.imageUrl}
+                          alt={product.name}
+                          loading="lazy"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                      ) : (
+                        <div className="flex flex-col items-center justify-center text-purple-300">
+                          <Package className="w-8 h-8 stroke-[1.5]" />
+                        </div>
+                      )}
                     </div>
 
                     {/* Nama Produk */}

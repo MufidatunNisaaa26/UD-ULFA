@@ -30,10 +30,10 @@ function getInitialAccountInfo(): AccountInfo {
       const user = JSON.parse(raw)
       return {
         username: user.username || 'Pengguna',
-        email: user.email || 'Terdaftar via API',
-        whatsapp: '+62 812-3456-7890',
+        email: user.email || 'Belum didaftarkan',
+        whatsapp: user.whatsapp || 'Belum didaftarkan',
         tanggalDibuat: 'Akun Aktif',
-        statusAkun: user.role || 'Kasir',
+        statusAkun: user.role || 'Aktif',
       }
     }
   } catch {
@@ -41,10 +41,10 @@ function getInitialAccountInfo(): AccountInfo {
   }
 
   return {
-    username: 'Kasir UD Ulfa',
-    email: 'admin@udulfa.com',
+    username: 'Pengguna',
+    email: 'Belum didaftarkan',
     whatsapp: 'Belum didaftarkan',
-    tanggalDibuat: 'Hari ini',
+    tanggalDibuat: 'Aktif',
     statusAkun: 'Aktif',
   }
 }
@@ -54,11 +54,18 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   securityInfo: {
     passwordMasked: '••••••••••',
     isVerified: true,
-    terakhirLogin: new Date().toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    }) + ', ' + new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB',
+    terakhirLogin:
+      new Date().toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }) +
+      ', ' +
+      new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }) +
+      ' WIB',
     statusSesi: 'Sesi Aktif',
   },
   setAccountInfo: (info) =>

@@ -10,6 +10,8 @@ export function OtpVerificationPage() {
     error,
     isSubmitting,
     toastMessage,
+    resetMethod,
+    resetTarget,
     expireSeconds,
     resendSeconds,
     inputRefs,
@@ -62,6 +64,8 @@ export function OtpVerificationPage() {
           activeIndex={activeIndex}
           error={error}
           isSubmitting={isSubmitting}
+          resetMethod={resetMethod}
+          resetTarget={resetTarget}
           expireSeconds={expireSeconds}
           resendSeconds={resendSeconds}
           inputRefs={inputRefs}
