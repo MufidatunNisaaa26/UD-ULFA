@@ -48,14 +48,18 @@ export function useDashboard() {
               username: userData.username,
               displayName: userData.nama || userData.username,
               role: (userData.role as UserAccount['role']) || 'Owner',
-              email: userData.email,
+              email: userData.email || undefined,
+              whatsapp: userData.no_wa || undefined,
             }
             localStorage.setItem('udulfa_active_user', JSON.stringify(acc))
             useSettingsStore.getState().setAccountInfo({
+              id: userData.id,
+              nama: userData.nama || userData.username,
               username: acc.username,
               email: userData.email || 'Belum didaftarkan',
-              whatsapp: 'Belum didaftarkan',
-              statusAkun: acc.role,
+              whatsapp: userData.no_wa || 'Belum didaftarkan',
+              role: userData.role || 'admin',
+              statusAkun: userData.role || 'Aktif',
             })
           }
         })

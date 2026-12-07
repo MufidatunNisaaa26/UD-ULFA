@@ -92,7 +92,7 @@ export function useForgotPassword() {
 
     const akunPayload = isEmailMethod
       ? (formData.email || '').trim()
-      : normalizedPhone
+      : `0${normalizedPhone}`
 
     sessionStorage.setItem('udulfa_reset_akun', akunPayload)
     sessionStorage.setItem('udulfa_reset_email', akunPayload)

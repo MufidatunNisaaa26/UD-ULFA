@@ -60,7 +60,7 @@ export function ForgotPasswordCard({
           }`}
         >
           <Mail className="w-3.5 h-3.5 text-[#6534d9]" />
-          <span>Email</span>
+          <span>Akun / Email</span>
         </button>
       </div>
 
@@ -106,7 +106,7 @@ export function ForgotPasswordCard({
               htmlFor="email"
               className="block text-sm font-bold text-slate-800 mb-1.5 text-left"
             >
-              Email
+              Username atau Email
             </label>
             <div
               className={`h-10 flex items-center bg-white border rounded-[10px] px-3 transition-all ${
@@ -119,10 +119,10 @@ export function ForgotPasswordCard({
               <input
                 id="email"
                 name="email"
-                type="email"
+                type="text"
                 value={formData.email}
                 onChange={onInputChange}
-                placeholder="admin@udulfa.com"
+                placeholder="UDULFA / admin@udulfa.com"
                 className="w-full h-full text-sm text-slate-800 placeholder:text-slate-400 outline-none bg-transparent"
               />
             </div>

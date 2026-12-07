@@ -24,11 +24,15 @@ export const forgotPasswordSchema = z
         })
       }
     } else if (data.method === 'email') {
-      if (!data.email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
+      const val = (data.email || '').trim()
+      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)
+      const isUsername = /^[a-zA-Z0-9_.-]{3,50}$/.test(val)
+      if (!val || (!isEmail && !isUsername)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['email'],
-          message: 'Format alamat email tidak valid (contoh: admin@udulfa.com).',
+          message:
+            'Masukkan Username (min. 3 karakter) atau alamat Email yang valid.',
         })
       }
     }

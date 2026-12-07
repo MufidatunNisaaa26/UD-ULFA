@@ -156,7 +156,34 @@ export interface ApiUser {
   username: string
   nama: string
   role: string
-  email?: string
+  email?: string | null
+  no_wa?: string | null
+  created_at?: string
+}
+
+export interface ApiUpdateProfilePayload {
+  nama?: string
+  email?: string | null
+  no_wa?: string | null
+  password_lama?: string
+  password_baru?: string
+}
+
+export interface ApiCreateUserPayload {
+  username: string
+  nama: string
+  password: string
+  role: string
+  email?: string | null
+  no_wa?: string | null
+}
+
+export interface ApiUpdateUserPayload {
+  nama?: string
+  role?: string
+  email?: string | null
+  no_wa?: string | null
+  password?: string
 }
 
 export interface ApiLoginResponse {
@@ -175,6 +202,11 @@ export const api = {
         body: JSON.stringify(body),
       }),
     getMe: () => request<ApiUser | { user: ApiUser }>('/auth/me'),
+    updateProfile: (body: ApiUpdateProfilePayload) =>
+      request<{ message: string; user: ApiUser }>('/auth/profile', {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
     logout: () =>
       request<{ message: string }>('/auth/logout', {
         method: 'POST',
@@ -336,6 +368,25 @@ export const api = {
     getSummary: () => request<ApiDashboardSummary>('/dashboard'),
     getGrafik: (hari = 7) =>
       request<ApiDailyRevenue[]>(`/dashboard/grafik?hari=${hari}`),
+  },
+
+  // Manajemen User / Kasir (Khusus Admin)
+  users: {
+    getAll: () => request<ApiUser[]>('/users'),
+    create: (body: ApiCreateUserPayload) =>
+      request<{ message: string; id: number }>('/users', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
+    update: (id: number | string, body: ApiUpdateUserPayload) =>
+      request<{ message: string }>(`/users/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify(body),
+      }),
+    delete: (id: number | string) =>
+      request<{ message: string }>(`/users/${id}`, {
+        method: 'DELETE',
+      }),
   },
 }
 
