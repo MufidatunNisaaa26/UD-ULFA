@@ -187,13 +187,16 @@ export function useProductList({
       hargaBeli: formHargaBeli === '' ? 0 : formHargaBeli,
       harga: formHarga === '' ? 0 : formHarga,
       stok: formStok,
+      foto: selectedImagePreview || '',
     })
 
     if (!validationResult.success) {
       const formattedErrors: Record<string, string> = {}
       validationResult.error.issues.forEach((issue) => {
         const fieldName = String(issue.path[0])
-        formattedErrors[fieldName] = issue.message
+        if (!formattedErrors[fieldName]) {
+          formattedErrors[fieldName] = issue.message
+        }
       })
       setFormErrors(formattedErrors)
       return

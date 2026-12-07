@@ -35,21 +35,8 @@ export function ForgotPasswordCard({
         Lupa Kata Sandi?
       </h2>
 
-      {/* Tab Switcher WhatsApp & Email Admin */}
+      {/* Tab Switcher Akun/Email & WhatsApp */}
       <div className="bg-[#f3effd] p-1 rounded-[10px] grid grid-cols-2 gap-1 mb-4 select-none">
-        <button
-          type="button"
-          onClick={() => onMethodChange('whatsapp')}
-          className={`py-2 px-2.5 rounded-[8px] text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-            formData.method === 'whatsapp'
-              ? 'bg-white text-[#6534d9] shadow-sm'
-              : 'text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          <MessageSquare className="w-3.5 h-3.5 text-[#6534d9]" />
-          <span>WhatsApp</span>
-        </button>
-
         <button
           type="button"
           onClick={() => onMethodChange('email')}
@@ -61,6 +48,19 @@ export function ForgotPasswordCard({
         >
           <Mail className="w-3.5 h-3.5 text-[#6534d9]" />
           <span>Akun / Email</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onMethodChange('whatsapp')}
+          className={`py-2 px-2.5 rounded-[8px] text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+            formData.method === 'whatsapp'
+              ? 'bg-white text-[#6534d9] shadow-sm'
+              : 'text-slate-500 hover:text-slate-800'
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5 text-[#6534d9]" />
+          <span>WhatsApp</span>
         </button>
       </div>
 
@@ -129,6 +129,9 @@ export function ForgotPasswordCard({
             {errors.email && (
               <p className="text-xs text-red-500 mt-1 font-medium text-left">{errors.email}</p>
             )}
+            <p className="text-[11px] text-slate-400 mt-1.5 text-left">
+              Kode OTP akan dikirim otomatis ke nomor WhatsApp terdaftar akun ini.
+            </p>
           </div>
         )}
 

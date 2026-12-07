@@ -4,7 +4,7 @@ export const loginSchema = z.object({
   username: z
     .string()
     .trim()
-    .min(1, 'Nama Pengguna / ID Kasir wajib diisi.')
+    .min(1, 'Nama Pengguna wajib diisi.')
     .min(3, 'Nama Pengguna minimal 3 karakter.')
     .max(50, 'Nama Pengguna maksimal 50 karakter.')
     .regex(

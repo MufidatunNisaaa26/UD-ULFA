@@ -46,8 +46,8 @@ export function OtpVerificationCard({
           Verifikasi Kode OTP
         </h2>
         <p className="text-xs text-slate-500 leading-relaxed mt-2">
-          Masukkan 6 digit kode OTP yang telah dikirimkan ke{' '}
-          {resetMethod === 'email' ? 'Email' : 'WhatsApp'} Anda di{' '}
+          Masukkan 6 digit kode OTP yang telah dikirimkan ke WhatsApp terdaftar untuk{' '}
+          {resetMethod === 'email' ? 'akun' : 'nomor'}{' '}
           <span className="font-semibold text-slate-700 break-all">{resetTarget}</span>.
         </p>
       </div>

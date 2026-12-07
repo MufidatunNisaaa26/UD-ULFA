@@ -156,7 +156,9 @@ export function useFinance() {
       const errorsMap: Record<string, string> = {}
       validation.error.issues.forEach((issue) => {
         const field = String(issue.path[0])
-        errorsMap[field] = issue.message
+        if (!errorsMap[field]) {
+          errorsMap[field] = issue.message
+        }
       })
       setFormErrors(errorsMap)
       return

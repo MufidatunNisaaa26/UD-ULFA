@@ -17,7 +17,7 @@ export function useForgotPassword() {
   const navigate = useNavigate()
   const [formData, setFormData] = useState<ForgotPasswordFormData>({
     idKasir: '',
-    method: 'whatsapp',
+    method: 'email',
     phoneNumber: '',
     email: '',
   })
@@ -92,7 +92,7 @@ export function useForgotPassword() {
 
     const akunPayload = isEmailMethod
       ? (formData.email || '').trim()
-      : `0${normalizedPhone}`
+      : `62${normalizedPhone}`
 
     sessionStorage.setItem('udulfa_reset_akun', akunPayload)
     sessionStorage.setItem('udulfa_reset_email', akunPayload)

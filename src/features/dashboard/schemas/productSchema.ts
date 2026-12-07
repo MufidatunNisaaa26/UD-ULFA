@@ -17,18 +17,19 @@ export const productSchema = z
       .min(3, 'Nama produk minimal 3 karakter agar jelas di struk kasir.')
       .max(100, 'Nama produk maksimal 100 karakter.'),
     kategori: z.enum(productCategories, {
-      message: 'Kategori produk wajib dipilih (ATK, Perlengkapan Sekolah, atau Perlengkapan Jenazah).',
+      message: 'Kategori produk wajib dipilih.',
     }),
     hargaBeli: z
       .number({
-        message: 'Harga modal/beli harus berupa angka valid.',
+        message: 'Harga modal/beli wajib diisi.',
       })
-      .min(100, 'Harga modal/beli minimal Rp 100.')
-      .optional(),
+      .min(1, 'Harga modal/beli wajib diisi.')
+      .min(100, 'Harga modal/beli minimal Rp 100.'),
     harga: z
       .number({
-        message: 'Harga jual produk harus berupa angka valid.',
+        message: 'Harga jual produk wajib diisi.',
       })
+      .min(1, 'Harga jual produk wajib diisi.')
       .min(100, 'Harga jual produk minimal Rp 100.'),
     stok: z
       .string()
@@ -38,21 +39,23 @@ export const productSchema = z
         (val) => /\d+/.test(val),
         'Format stok harus menyertakan angka kuantitas (contoh: 10 Pcs, 5 Pak, 12 Roll).'
       ),
+    foto: z
+      .string()
+      .trim()
+      .min(1, 'Foto produk wajib diunggah.'),
   })
   .superRefine((data, ctx) => {
     // Validasi konsep bisnis retail: Harga jual tidak boleh di bawah harga modal (menghindari kerugian)
-    if (data.hargaBeli !== undefined && data.hargaBeli > 0) {
-      if (data.harga < data.hargaBeli) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ['harga'],
-          message: `Konsep bisnis: Harga jual (Rp ${data.harga.toLocaleString(
-            'id-ID'
-          )}) tidak boleh lebih murah dari harga modal/beli (Rp ${data.hargaBeli.toLocaleString(
-            'id-ID'
-          )}).`,
-        })
-      }
+    if (data.hargaBeli > 0 && data.harga < data.hargaBeli) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['harga'],
+        message: `Konsep bisnis: Harga jual (Rp ${data.harga.toLocaleString(
+          'id-ID'
+        )}) tidak boleh lebih murah dari harga modal/beli (Rp ${data.hargaBeli.toLocaleString(
+          'id-ID'
+        )}).`,
+      })
     }
 
     // Validasi kuantitas stok tidak boleh minus

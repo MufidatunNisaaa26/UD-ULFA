@@ -9,12 +9,19 @@ export const forgotPasswordSchema = z
   })
   .superRefine((data, ctx) => {
     if (data.method === 'whatsapp') {
-      const cleanPhone = (data.phoneNumber || '').replace(/\D/g, '')
-      if (!data.phoneNumber || cleanPhone.length < 8) {
+      const rawPhone = (data.phoneNumber || '').trim()
+      const cleanPhone = rawPhone.replace(/\D/g, '')
+      if (!rawPhone) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['phoneNumber'],
-          message: 'Nomor WhatsApp terdaftar wajib diisi minimal 8 digit angka.',
+          message: 'Nomor WhatsApp wajib diisi.',
+        })
+      } else if (cleanPhone.length < 8) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['phoneNumber'],
+          message: 'Nomor WhatsApp minimal 8 digit angka.',
         })
       } else if (cleanPhone.length > 15) {
         ctx.addIssue({
@@ -25,9 +32,17 @@ export const forgotPasswordSchema = z
       }
     } else if (data.method === 'email') {
       const val = (data.email || '').trim()
+      if (!val) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['email'],
+          message: 'Username atau Email wajib diisi.',
+        })
+        return
+      }
       const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)
       const isUsername = /^[a-zA-Z0-9_.-]{3,50}$/.test(val)
-      if (!val || (!isEmail && !isUsername)) {
+      if (!isEmail && !isUsername) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ['email'],

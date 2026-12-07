@@ -19,8 +19,9 @@ export const expenseSchema = z
     waktu: z.string().optional(),
     nominal: z
       .number({
-        message: 'Nominal harus berupa angka valid.',
+        message: 'Nominal pengeluaran wajib diisi.',
       })
+      .min(1, 'Nominal pengeluaran wajib diisi.')
       .min(500, 'Nominal pengeluaran toko minimal Rp 500.')
       .max(1_000_000_000, 'Nominal pengeluaran tidak boleh melebihi Rp 1 Milyar.'),
   })

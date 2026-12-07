@@ -383,7 +383,9 @@ export function ProductListView(props: ProductListViewProps = {}) {
                   onDragLeave={handleDragLeave}
                   onDrop={handleDrop}
                   className={`w-full border-2 border-dashed rounded-[15px] p-6 sm:p-8 text-center cursor-pointer transition-all ${
-                    isDragging
+                    formErrors.foto
+                      ? 'border-rose-400 bg-rose-50/40'
+                      : isDragging
                       ? 'border-[#673ee8] bg-purple-50/70'
                       : 'border-purple-200/80 bg-[#faf8fe] hover:bg-purple-50/40'
                   }`}
